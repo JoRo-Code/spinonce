@@ -32,7 +32,7 @@ type Props = {
  * simply start mid-animation, or at the result once it's over.
  */
 export function SpinStage({ entries, slices, palette, result, spunAt, serverOffset, reducedMotion, onPhase, idle, after, onLanded }: Props) {
-  const rotor = useRef<SVGGElement>(null);
+  const rotor = useRef<HTMLDivElement>(null);
   const pointer = useRef<HTMLDivElement>(null);
   const onLandedRef = useRef(onLanded);
   const [phase, setPhase] = useState<Phase>("waiting");

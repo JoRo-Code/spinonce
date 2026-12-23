@@ -116,6 +116,9 @@ code, pre { font-family: var(--mono); }
 /* Wheel */
 .wheel { position: relative; width: min(88vw, 500px); aspect-ratio: 1; }
 .wheel svg { width: 100%; height: 100%; display: block; overflow: visible; }
+/* Own GPU layer: rotating it is a compositor job, not a repaint of every slice. */
+.wheel-rotor { position: absolute; inset: 0; will-change: transform; backface-visibility: hidden; }
+.wheel-overlay { position: absolute; inset: 0; pointer-events: none; }
 .wheel-pointer {
   position: absolute; top: -10px; left: 50%; transform: translateX(-50%); z-index: 2;
   width: 22px; height: 26px; background: var(--accent);

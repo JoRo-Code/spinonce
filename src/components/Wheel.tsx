@@ -109,8 +109,12 @@ type Props = {
   entries: Entry[];
   slices: number[];
   palette?: PaletteName;
-  /** Ref to the rotating group, so the animation loop can set its transform without re-rendering. */
-  rotorRef?: Ref<SVGGElement>;
+  /**
+   * Ref to the rotating layer, so the animation loop can set its transform without
+   * re-rendering. It's an HTML element (not an SVG group) so the browser rotates an
+   * already-painted GPU layer instead of redrawing every slice, label and picture each frame.
+   */
+  rotorRef?: Ref<HTMLDivElement>;
   /** Ref to the pointer, so it can flick when a slice edge passes. */
   pointerRef?: Ref<HTMLDivElement>;
   angle?: number;
@@ -128,10 +132,12 @@ export function Wheel({ entries, slices, palette, rotorRef, pointerRef, angle = 
   const names = useMemo(() => (labels ? entries.map((e) => e.name) : []), [entries, labels]);
   return (
     <div className="wheel">
-      <svg viewBox="-102 -102 204 204" role="img" aria-label="Prize wheel">
-        <g ref={rotorRef} style={{ transform: `rotate(${angle}deg)` }}>
+      <div className="wheel-rotor" ref={rotorRef} style={{ transform: `rotate(${angle}deg)` }}>
+        <svg viewBox="-102 -102 204 204" role="img" aria-label="Prize wheel">
           <Slices slices={slices} colors={colors} names={names} images={images} highlight={highlight} uid={uid} />
-        </g>
+        </svg>
+      </div>
+      <svg className="wheel-overlay" viewBox="-102 -102 204 204" aria-hidden>
         <circle r={R} fill="none" stroke="rgba(0,0,0,0.08)" strokeWidth={0.6} />
         <circle r={9} fill="#fff" />
         <circle r={9} fill="none" stroke="rgba(0,0,0,0.08)" strokeWidth={0.6} />
@@ -151,12 +157,17 @@ export function Wheel({ entries, slices, palette, rotorRef, pointerRef, angle = 
   );
 }
 
-/** Kick the pointer sideways as a slice edge passes it (the wheel turns clockwise, so it's pushed right). */
+/**
+ * Kick the pointer sideways as a slice edge passes it. Uses the Web Animations API,
+ * which runs on the compositor and never forces a layout mid-frame.
+ */
 export function flick(el: HTMLElement | null, strength = 1) {
-  if (!el) return;
-  el.style.transition = "none";
-  el.style.transform = `translateX(-50%) rotate(${-22 * strength}deg)`;
-  void el.offsetWidth;
-  el.style.transition = "transform 160ms cubic-bezier(0.3, 1.6, 0.5, 1)";
-  el.style.transform = "translateX(-50%) rotate(0deg)";
+  if (!el?.animate) return;
+  el.animate(
+    [
+      { transform: `translateX(-50%) rotate(${-22 * strength}deg)` },
+      { transform: "translateX(-50%) rotate(0deg)" },
+    ],
+    { duration: 180, easing: "cubic-bezier(0.3, 1.6, 0.5, 1)" },
+  );
 }

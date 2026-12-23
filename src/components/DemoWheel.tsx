@@ -18,7 +18,7 @@ const PAUSE = 2600;
 
 /** Decorative only: spins on a loop in the browser. Real draws are decided on the server. */
 export function DemoWheel() {
-  const rotor = useRef<SVGGElement>(null);
+  const rotor = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState(0);
   const [done, setDone] = useState(false);
   const reduced = usePrefersReducedMotion();

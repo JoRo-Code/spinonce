@@ -105,7 +105,8 @@ export const LIMITS = {
   weightMax: 100,
 };
 
-export const SPIN_MS = 9000;
+/** Long enough for a slow, tense crawl past the last few slices. */
+export const SPIN_MS = 13000;
 export const LEAD_MS = 2500;
 export const MIN_TURNS = 8;
 /** Shortest lead time that still lets every viewer receive the result before the animation starts. */
@@ -267,13 +268,18 @@ export function rotationFor(index: number, sliceCount: number, f: number, turns:
 }
 
 /**
- * Spin easing. Cubic rather than a steeper curve on purpose: the wheel keeps
- * creeping past the last few slices instead of freezing two seconds early,
- * which is where the suspense is.
+ * Spin easing: a quick burst of speed, then a long crawl. The second half of the
+ * time covers only the last ~4% of the distance, so the final slices tick past
+ * one by one, and the wheel never sits frozen before it stops.
+ *
+ * Blend of a fast cubic (most of the distance, early) and a gentle quadratic
+ * (the slow tail), both reaching 1 at t = 1 with zero speed.
  */
 export function easeSpin(t: number) {
   const c = Math.min(1, Math.max(0, t));
-  return 1 - Math.pow(1 - c, 3);
+  const fast = 1 - Math.pow(1 - Math.min(1, c / 0.5), 3);
+  const tail = 1 - Math.pow(1 - c, 2);
+  return 0.85 * fast + 0.15 * tail;
 }
 
 /** Wheel angle at `elapsed` ms into the animation. */
