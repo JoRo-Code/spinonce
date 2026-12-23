@@ -4,7 +4,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { customAlphabet } from "nanoid";
 import { adminDb } from "./admin";
 import {
-  IMAGE_MAX_CHARS, LEAD_MS, LIMITS, MIN_TURNS, SPIN_MS, buildSlices, hashList, isHex, normalizeEntries, rotationFor,
+  IMAGE_MAX_CHARS, isPalette, LEAD_MS, LIMITS, MIN_TURNS, SPIN_MS, buildSlices, hashList, isHex, normalizeEntries, rotationFor,
   validateEntries, type Entry, type SpinResult, type Theme,
 } from "./draw";
 
@@ -67,7 +67,7 @@ export function cleanEntries(raw: unknown): Entry[] {
 export function cleanTheme(raw: unknown): Theme {
   const t = (raw ?? {}) as Record<string, unknown>;
   return {
-    bg: isHex(t.bg) ? t.bg : null,
+    palette: isPalette(t.palette) ? t.palette : null,
     accent: isHex(t.accent) ? t.accent : null,
     logo: typeof t.logo === "string" && t.logo.startsWith("data:image/") && t.logo.length <= IMAGE_MAX_CHARS ? t.logo : null,
   };

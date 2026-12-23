@@ -6,7 +6,7 @@ import { doc, getDoc } from "firebase/firestore";
 import { db, toDraw } from "@/lib/firebase";
 import { hostFetch, hostedDraws, rememberHost, type Hosted } from "@/lib/hostKeys";
 import type { Draw } from "@/lib/draw";
-import { StatusBadge } from "./bits";
+import { StatusTag } from "./bits";
 import { Shell } from "./DrawView";
 
 type Row = Hosted & { draw?: Draw | null };
@@ -54,40 +54,44 @@ export function Dashboard() {
 
   return (
     <Shell>
-      <div className="dash-head">
-        <h1>Your draws</h1>
-        <button className="btn btn-primary" onClick={create} disabled={busy}>
-          {busy ? "Creating…" : "New draw"}
-        </button>
-      </div>
-      {error && <p className="error">{error}</p>}
-      {rows === null ? (
-        <p className="muted">Loading…</p>
-      ) : rows.length === 0 ? (
-        <div className="empty">
-          <p className="muted">No draws in this browser yet. Create one, paste your list, lock it, spin it. No account needed.</p>
+      <div className="narrow">
+        <div className="page-head">
+          <h1>Your draws</h1>
+          <button className="btn btn-primary" onClick={create} disabled={busy}>
+            {busy ? "Creating…" : "New draw"}
+          </button>
         </div>
-      ) : (
-        <ul className="draw-list">
-          {rows.map(({ id, draw, title }) => (
-            <li key={id}>
-              <Link href={!draw || draw.status === "draft" ? `/host/d/${id}` : `/d/${id}`} className="draw-row">
-                <div>
-                  <div className="draw-title">{draw?.title || title || "Untitled draw"}</div>
-                  <div className="fine">
-                    {draw ? `${draw.entries.length} outcomes` : "Not found"}
-                    {draw?.status === "spun" && ` · Winner ${draw.result?.name}`}
+        {error && <p className="error">{error}</p>}
+        {rows === null ? (
+          <p className="muted">Loading…</p>
+        ) : rows.length === 0 ? (
+          <div className="surface empty" style={{ padding: "64px 24px" }}>
+            <h2>No draws yet</h2>
+            <p className="muted" style={{ margin: 0 }}>Paste a list, lock it, spin it. No account needed.</p>
+            <button className="btn btn-primary" onClick={create} disabled={busy}>Start a draw</button>
+          </div>
+        ) : (
+          <ul className="card draw-list">
+            {rows.map(({ id, draw, title }) => (
+              <li key={id}>
+                <Link href={!draw || draw.status === "draft" ? `/host/d/${id}` : `/d/${id}`} className="draw-row">
+                  <div>
+                    <div className="draw-title">{draw?.title || title || "Untitled draw"}</div>
+                    <div className="fine">
+                      {draw ? `${draw.entries.length} outcomes` : "Not found"}
+                      {draw?.status === "spun" && ` · Won by ${draw.result?.name}`}
+                    </div>
                   </div>
-                </div>
-                {draw && <StatusBadge status={draw.status} />}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-      <p className="fine center" style={{ marginTop: 28 }}>
-        This list lives in this browser. To manage a draw elsewhere, open its private host link there.
-      </p>
+                  {draw && <StatusTag status={draw.status} />}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="fine center" style={{ marginTop: 28 }}>
+          Draws you host are remembered in this browser. On another device, open a draw’s private host link.
+        </p>
+      </div>
     </Shell>
   );
 }

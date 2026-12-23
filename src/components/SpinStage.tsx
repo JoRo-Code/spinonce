@@ -1,13 +1,15 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { angleAt, entryColor, sliceUnderPointer, type Entry, type SpinResult } from "@/lib/draw";
+import { angleAt, entryColor, sliceUnderPointer, type Entry, type PaletteName, type SpinResult } from "@/lib/draw";
 import { Wheel } from "./Wheel";
+import { Avatar } from "./bits";
 
 export type Phase = "waiting" | "countdown" | "spinning" | "done";
 
 type Props = {
   entries: Entry[];
   slices: number[];
+  palette?: PaletteName;
   result?: SpinResult;
   /** Server time (ms) the spin was committed. */
   spunAt?: number | null;
@@ -15,7 +17,10 @@ type Props = {
   serverOffset: number;
   reducedMotion: boolean;
   onPhase?: (p: Phase) => void;
-  idleLabel?: string;
+  /** Shown under the wheel before the spin. */
+  idle?: React.ReactNode;
+  /** Shown under the winner's name once the wheel has stopped. */
+  after?: React.ReactNode;
 };
 
 /**
@@ -23,7 +28,7 @@ type Props = {
  * function of (now − spunAt), so they all see the same frame. Late joiners
  * simply start mid-animation, or at the result once it's over.
  */
-export function SpinStage({ entries, slices, result, spunAt, serverOffset, reducedMotion, onPhase, idleLabel }: Props) {
+export function SpinStage({ entries, slices, palette, result, spunAt, serverOffset, reducedMotion, onPhase, idle, after }: Props) {
   const rotor = useRef<SVGGElement>(null);
   const [phase, setPhase] = useState<Phase>("waiting");
   const [current, setCurrent] = useState<number | null>(null);
@@ -39,7 +44,7 @@ export function SpinStage({ entries, slices, result, spunAt, serverOffset, reduc
       onPhaseRef.current?.(p);
     };
     if (!result || !spunAt) {
-      report("waiting");
+      Promise.resolve().then(() => report("waiting"));
       return;
     }
     const n = slices.length;
@@ -48,29 +53,23 @@ export function SpinStage({ entries, slices, result, spunAt, serverOffset, reduc
     const setAngle = (a: number) => {
       if (rotor.current) rotor.current.style.transform = `rotate(${a}deg)`;
     };
-
     const finish = () => {
       setAngle(result.rotation);
       setCurrent(result.sliceIndex);
       report("done");
     };
-    if (reducedMotion || Date.now() + serverOffset >= end) {
-      finish();
-      return;
-    }
 
     let raf = 0;
     let lastSlice = -1;
     let lastPhase: Phase | null = null;
     const tick = () => {
       const now = Date.now() + serverOffset;
-      if (now >= end) return finish();
+      if (reducedMotion || now >= end) return finish();
       let p: Phase;
       if (now < start) {
         p = "countdown";
         setAngle(0);
         setCountdown(Math.ceil((start - now) / 1000));
-        if (lastSlice !== sliceUnderPointer(0, n)) setCurrent((lastSlice = sliceUnderPointer(0, n)));
       } else {
         p = "spinning";
         const a = angleAt(now - start, result);
@@ -86,30 +85,40 @@ export function SpinStage({ entries, slices, result, spunAt, serverOffset, reduc
   }, [result, spunAt, serverOffset, reducedMotion, slices.length]);
 
   const entryIdx = current !== null ? slices[current] : undefined;
-  const name = entryIdx !== undefined ? entries[entryIdx]?.name : undefined;
-
-  let label = idleLabel ?? "Ready";
-  let sub: string | undefined;
-  if (phase === "countdown") {
-    label = String(countdown);
-    sub = "Spinning…";
-  } else if (phase === "spinning") {
-    label = name ?? "";
-  } else if (phase === "done" && result) {
-    label = result.name;
-    sub = "Winner";
-  }
+  const entry = entryIdx !== undefined ? entries[entryIdx] : undefined;
 
   return (
-    <Wheel
-      entries={entries}
-      slices={slices}
-      rotorRef={rotor}
-      label={label}
-      sublabel={sub}
-      labelColor={phase === "spinning" || phase === "done" ? entryColor(entries, entryIdx ?? 0) : undefined}
-      highlight={phase === "done" ? result?.entryIndex : undefined}
-      labelImage={phase === "spinning" || phase === "done" ? entries[entryIdx ?? -1]?.image : undefined}
-    />
+    <>
+      <Wheel
+        entries={entries}
+        slices={slices}
+        palette={palette}
+        rotorRef={rotor}
+        highlight={phase === "done" ? result?.entryIndex : undefined}
+      />
+      <div className="readout" aria-live="polite">
+        {phase === "waiting" && idle}
+        {phase === "countdown" && (
+          <>
+            <span className="label">Spinning in</span>
+            <span className="readout-count num">{countdown}</span>
+          </>
+        )}
+        {phase === "spinning" && entry && entryIdx !== undefined && (
+          <span className="readout-name">
+            <Avatar entry={entry} color={entryColor(entries, entryIdx, palette)} size={34} />
+            {entry.name}
+          </span>
+        )}
+        {phase === "done" && entry && entryIdx !== undefined && (
+          <div className="winner">
+            {entry.image && <Avatar entry={entry} color={entryColor(entries, entryIdx, palette)} size={72} />}
+            <span className="label">Winner</span>
+            <div className="winner-name">{entry.name}</div>
+            {after}
+          </div>
+        )}
+      </div>
+    </>
   );
 }

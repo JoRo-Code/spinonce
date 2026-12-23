@@ -10,30 +10,39 @@ export type Entry = {
   color?: string | null;
 };
 
-/** Per-draw look. Everything is optional; defaults are the ping-pong table. */
+/** Per-draw look. Everything is optional. */
 export type Theme = {
-  /** Page background, must be dark enough for white text. */
-  bg?: string | null;
-  /** Pointer, buttons and highlights. */
+  /** Slice colours for outcomes without their own colour. */
+  palette?: PaletteName | null;
+  /** Pointer and primary button. */
   accent?: string | null;
   /** Host logo as a small data URL. */
   logo?: string | null;
 };
 
-export const DEFAULT_THEME = { bg: "#00463c", accent: "#ff6f59" };
+export type PaletteName = "soft" | "bold" | "mono";
 
-export const BG_PRESETS = [
-  { name: "Table", value: "#00463c" },
-  { name: "Midnight", value: "#14163c" },
-  { name: "Ocean", value: "#0b3954" },
-  { name: "Plum", value: "#3b1d4a" },
-  { name: "Brick", value: "#5a1f1b" },
-  { name: "Charcoal", value: "#1e2124" },
-];
-export const ACCENT_PRESETS = ["#ff6f59", "#ffc857", "#e6f5c8", "#5bc0eb", "#ff9ecd", "#b8a1ff"];
+export const PALETTES: Record<PaletteName, { label: string; colors: string[] }> = {
+  soft: {
+    label: "Soft",
+    colors: ["#f6b8a8", "#a8d8c0", "#b3c8f5", "#f5d68e", "#d3bff2", "#9fd8df", "#f4bfd6", "#c9d79b", "#f2c9a2", "#b9bdf0"],
+  },
+  bold: {
+    label: "Bold",
+    colors: ["#ff5a4e", "#1fb58f", "#3d6bff", "#ffc233", "#8f5cff", "#12b0c8", "#ff6fae", "#7cb518", "#ff8f3d", "#5468ff"],
+  },
+  mono: {
+    label: "Mono",
+    colors: ["#151515", "#e9e9e9", "#5c5c5c", "#c4c4c4", "#2e2e2e", "#f5f5f5", "#8a8a8a", "#dadada"],
+  },
+};
+
+export const DEFAULT_THEME = { palette: "soft" as PaletteName, accent: "#151515" };
+export const ACCENT_PRESETS = ["#151515", "#ff5a4e", "#3d6bff", "#1f9d6b", "#7a5cff", "#e8a317"];
 
 const HEX = /^#[0-9a-f]{6}$/i;
 export const isHex = (v: unknown): v is string => typeof v === "string" && HEX.test(v);
+export const isPalette = (v: unknown): v is PaletteName => typeof v === "string" && v in PALETTES;
 
 /** Relative luminance (WCAG) of #rrggbb. */
 export function luminance(hex: string): number {
@@ -42,12 +51,12 @@ export function luminance(hex: string): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-/** White text needs at least 4.5:1 against the background. */
-export const darkEnough = (hex: string) => 1.05 / (luminance(hex) + 0.05) >= 4.5;
+/** Text colour that reads on top of `hex`. */
+export const inkOn = (hex: string) => (luminance(hex) > 0.4 ? "#151515" : "#ffffff");
 
 export function resolveTheme(t?: Theme | null) {
   return {
-    bg: isHex(t?.bg) && darkEnough(t.bg) ? t.bg : DEFAULT_THEME.bg,
+    palette: isPalette(t?.palette) ? t.palette : DEFAULT_THEME.palette,
     accent: isHex(t?.accent) ? t.accent : DEFAULT_THEME.accent,
     logo: typeof t?.logo === "string" && t.logo.startsWith("data:image/") ? t.logo : null,
   };
@@ -258,31 +267,17 @@ export function angleAt(elapsed: number, result: Pick<SpinResult, "rotation" | "
 
 // ---- Presentation ---------------------------------------------------------
 
-const PALETTE = [
-  "#ff6f59", // coral
-  "#e6f5c8", // lime-white
-  "#ffc857", // gold
-  "#5bc0eb", // sky
-  "#b8a1ff", // lavender
-  "#ff9ecd", // pink
-  "#7ee0b5", // mint
-  "#ff9f43", // orange
-  "#4d7cfe", // blue
-  "#f2d0a4", // sand
-  "#e94f64", // rose
-  "#2ec4b6", // teal
-];
-
-export function colorFor(i: number): string {
-  if (i < PALETTE.length) return PALETTE[i];
+export function colorFor(i: number, palette: PaletteName = DEFAULT_THEME.palette): string {
+  const colors = PALETTES[palette].colors;
+  if (i < colors.length) return colors[i];
   const hue = (i * 137.508) % 360; // golden angle keeps extra colours apart
-  return `hsl(${hue.toFixed(0)} 70% ${i % 2 ? 62 : 72}%)`;
+  return palette === "mono" ? `hsl(0 0% ${20 + ((i * 37) % 70)}%)` : `hsl(${hue.toFixed(0)} ${palette === "bold" ? 75 : 60}% ${palette === "bold" ? 58 : 78}%)`;
 }
 
 /** The colour an outcome is drawn with. */
-export function entryColor(entries: Entry[], i: number): string {
+export function entryColor(entries: Entry[], i: number, palette?: PaletteName): string {
   const c = entries[i]?.color;
-  return isHex(c) ? c : colorFor(i);
+  return isHex(c) ? c : colorFor(i, palette);
 }
 
 export function chances(entries: Entry[]): number[] {

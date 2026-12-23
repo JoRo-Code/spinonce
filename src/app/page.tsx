@@ -1,50 +1,59 @@
 import Link from "next/link";
 import { Brand } from "@/components/bits";
-import { Wheel } from "@/components/Wheel";
-import { buildSlices } from "@/lib/draw";
-
-const demo = [
-  { name: "Oscar", weight: 3 },
-  { name: "Jonas", weight: 4 },
-  { name: "Sophie", weight: 3 },
-  { name: "Maja", weight: 2 },
-  { name: "Elias", weight: 3 },
-];
+import { DemoWheel } from "@/components/DemoWheel";
 
 export default function Home() {
   return (
-    <div className="theme-root">
     <main className="shell">
       <header className="topbar">
         <Brand />
-        <Link href="/host" className="link">Your draws</Link>
+        <nav className="nav">
+          <Link href="/host" className="btn btn-quiet btn-sm">Your draws</Link>
+          <Link href="/host" className="btn btn-primary btn-sm">Start a draw</Link>
+        </nav>
       </header>
-      <section className="landing">
-        <div className="landing-copy">
-          <h1>
-            One list. One spin.
-            <br />
-            <span className="accent">Everyone watching.</span>
-          </h1>
-          <p className="lead">
-            Run a weighted prize draw that people can watch live from their phone, and check afterwards. The list
-            is locked and fingerprinted before the spin, the result is drawn on the server, and the wheel can only be
-            spun once.
-          </p>
-          <div className="row">
-            <Link href="/host" className="btn btn-primary btn-big">Start a draw</Link>
-          </div>
-          <ol className="steps">
-            <li><strong>Paste your list.</strong> One line per ticket — repeat a name to give it more chances.</li>
-            <li><strong>Lock it.</strong> The list is frozen and its SHA-256 hash is published.</li>
-            <li><strong>Share the link and spin.</strong> Everyone sees the same spin, live, at the same moment.</li>
-          </ol>
+
+      <section className="hero">
+        <span className="tag">
+          <span className="dot dot-live" aria-hidden />
+          Live prize draws
+        </span>
+        <h1>Spin once. Everyone watches.</h1>
+        <p className="lead">
+          Paste a list, lock it, and spin the wheel live for everyone with the link. Fair, verifiable, and impossible to redo.
+        </p>
+        <div className="row" style={{ justifyContent: "center" }}>
+          <Link href="/host" className="btn btn-primary btn-lg">Start a draw</Link>
         </div>
-        <div className="landing-wheel" aria-hidden>
-          <Wheel entries={demo} slices={buildSlices(demo)} angle={-14} label="Spin once" />
+        <p className="fine">No account needed</p>
+      </section>
+
+      <section className="surface demo" aria-label="Example wheel">
+        <DemoWheel />
+      </section>
+
+      <section className="steps">
+        <div className="step">
+          <span className="label">01</span>
+          <h3>Paste your list</h3>
+          <p>One name per line. Repeat a name to give it more tickets.</p>
+        </div>
+        <div className="step">
+          <span className="label">02</span>
+          <h3>Lock it</h3>
+          <p>The list is frozen and fingerprinted, so nobody can change it afterwards.</p>
+        </div>
+        <div className="step">
+          <span className="label">03</span>
+          <h3>Spin, once</h3>
+          <p>Everyone with the link sees the same spin at the same moment.</p>
         </div>
       </section>
+
+      <footer className="footer">
+        <Brand />
+        <span>spinonce.app</span>
+      </footer>
     </main>
-    </div>
   );
 }

@@ -1,83 +1,90 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { chances, entryColor, type DrawStatus, type Entry } from "@/lib/draw";
+import { chances, entryColor, type DrawStatus, type Entry, type PaletteName } from "@/lib/draw";
+
+export function BrandMark({ className = "brand-mark" }: { className?: string }) {
+  // A wheel with one slice taken out: "once".
+  return (
+    <svg viewBox="0 0 20 20" className={className} aria-hidden>
+      <path d="M10 10 L10 1 A9 9 0 1 1 3.64 3.64 Z" fill="currentColor" />
+      <path d="M10 10 L3.64 3.64 A9 9 0 0 1 10 1 Z" fill="currentColor" opacity="0.25" />
+    </svg>
+  );
+}
 
 export function Brand() {
   return (
     <Link href="/" className="brand">
-      <span className="brand-dot" aria-hidden />
+      <BrandMark />
       SpinOnce
     </Link>
   );
 }
 
-export function StatusBadge({ status }: { status: DrawStatus }) {
-  const label = status === "draft" ? "Draft" : status === "locked" ? "Locked" : "Done";
-  return <span className={`badge badge-${status}`}>{label}</span>;
-}
+const STATUS: Record<DrawStatus, { label: string; dot: string }> = {
+  draft: { label: "Draft", dot: "" },
+  locked: { label: "Locked", dot: "dot-locked" },
+  spun: { label: "Done", dot: "dot-done" },
+};
 
-export function LivePill({ live, watching }: { live: boolean; watching: number | null }) {
+export function StatusTag({ status }: { status: DrawStatus }) {
+  const s = STATUS[status];
   return (
-    <div className="live-row">
-      {live ? (
-        <span className="live-pill">
-          <span className="live-dot" aria-hidden />
-          LIVE
-        </span>
-      ) : (
-        <span className="live-pill live-pill-off">Finished</span>
-      )}
-      {watching !== null && (
-        <span className="watching">
-          {watching} watching now
-        </span>
-      )}
-    </div>
+    <span className="tag">
+      <span className={`dot ${s.dot}`} aria-hidden />
+      {s.label}
+    </span>
   );
 }
 
-export function Legend({ entries, winner }: { entries: Entry[]; winner?: number }) {
+export function LiveStatus({ live, watching }: { live: boolean; watching: number | null }) {
+  return (
+    <span className="live-status">
+      <span className={`dot ${live ? "dot-live" : "dot-done"}`} aria-hidden />
+      <strong>{live ? "Live" : "Finished"}</strong>
+      {watching !== null && <span>· {watching} watching</span>}
+    </span>
+  );
+}
+
+export function EntriesTable({ entries, palette, winner }: { entries: Entry[]; palette?: PaletteName; winner?: number }) {
   const pct = chances(entries);
   const total = entries.reduce((a, e) => a + (Number.isFinite(e.weight) ? e.weight : 0), 0);
   return (
-    <div className="legend">
-      <div className="legend-head">
-        <span>Entry</span>
-        <span>Weight</span>
-        <span>Chance</span>
-      </div>
-      <ul>
+    <div className="card">
+      <ul className="rows">
         {entries.map((e, i) => (
-          <li key={i} className={winner === i ? "legend-winner" : winner !== undefined ? "legend-dim" : ""}>
-            <span className="legend-name">
-              <Avatar entry={e} color={entryColor(entries, i)} />
-              {e.name || <em>Unnamed</em>}
+          <li key={i} className={winner === i ? "winner-row" : winner !== undefined ? "dim" : ""}>
+            <span className="name">
+              <Avatar entry={e} color={entryColor(entries, i, palette)} />
+              <span>{e.name || <em className="muted">Unnamed</em>}</span>
             </span>
-            <span className="num">{e.weight}</span>
+            <span className="num">×{e.weight}</span>
             <span className="num">{pct[i].toFixed(pct[i] < 10 ? 1 : 0)}%</span>
           </li>
         ))}
       </ul>
-      <div className="legend-foot">
-        {entries.length} entries · {total} slices
+      <div className="rows-foot">
+        <span>{entries.length} outcomes</span>
+        <span>{total} tickets</span>
       </div>
     </div>
   );
 }
 
-export function CopyLink({ url }: { url?: string }) {
+export function CopyLink({ url, label = "Copy link", className = "btn btn-ghost" }: { url?: string; label?: string; className?: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <button
-      className="btn btn-ghost"
+      className={className}
       onClick={async () => {
         await navigator.clipboard.writeText(url ?? window.location.href);
         setCopied(true);
-        setTimeout(() => setCopied(false), 1800);
+        setTimeout(() => setCopied(false), 1600);
       }}
     >
-      {copied ? "Link copied ✓" : "Copy link"}
+      {copied ? "Copied" : label}
     </button>
   );
 }
@@ -86,16 +93,16 @@ const fmt = (ms: number) =>
   new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "medium" }).format(new Date(ms));
 
 export function Time({ ms }: { ms: number | null | undefined }) {
-  if (!ms) return <span className="muted">—</span>;
+  if (!ms) return <span className="when">—</span>;
   return <time dateTime={new Date(ms).toISOString()}>{fmt(ms)}</time>;
 }
 
-export function Avatar({ entry, color, size = 28 }: { entry: Entry; color: string; size?: number }) {
-  const style = { width: size, height: size, borderColor: color, background: color };
+export function Avatar({ entry, color, size = 26 }: { entry: Entry; color: string; size?: number }) {
+  const style = { width: size, height: size };
   return entry.image ? (
     // eslint-disable-next-line @next/next/no-img-element
     <img className="avatar" src={entry.image} alt="" style={style} />
   ) : (
-    <span className="avatar avatar-empty" style={style} aria-hidden />
+    <span className="avatar avatar-dot" style={{ ...style, background: color }} aria-hidden />
   );
 }

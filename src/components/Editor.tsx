@@ -5,8 +5,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { fileToThumb } from "@/lib/image";
 import { forgetHost, hostFetch, hostKeyFor, hostLink, rememberHost } from "@/lib/hostKeys";
 import {
-  ACCENT_PRESETS, BG_PRESETS, LIMITS, buildSlices, chances, darkEnough, entryColor, isHex, listFromEntries, parseList,
-  resolveTheme, sameNeighbours, validateEntries, type Draw, type Entry, type Theme,
+  ACCENT_PRESETS, LIMITS, PALETTES, buildSlices, chances, entryColor, listFromEntries, parseList, resolveTheme,
+  validateEntries, type Draw, type Entry, type PaletteName, type Theme,
 } from "@/lib/draw";
 import { Wheel } from "./Wheel";
 import { Avatar } from "./bits";
@@ -18,11 +18,11 @@ export function Editor({ id }: { id: string }) {
   const router = useRouter();
   const [loaded, setLoaded] = useState(false);
   const [notFound, setNotFound] = useState(false);
+  const [noKey, setNoKey] = useState(false);
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
   const [entries, setEntries] = useState<Entry[]>([]);
   const [theme, setTheme] = useState<Theme>({});
-  const [noKey, setNoKey] = useState(false);
   const [saveState, setSaveState] = useState<"saved" | "saving" | "error">("saved");
   const [lockStep, setLockStep] = useState<"idle" | "confirm" | "busy">("idle");
   const [lockError, setLockError] = useState<string | null>(null);
@@ -55,17 +55,14 @@ export function Editor({ id }: { id: string }) {
   // Autosave.
   useEffect(() => {
     if (!loaded || !dirty.current) return;
-    setSaveState("saving");
+    Promise.resolve().then(() => setSaveState("saving"));
     const t = setTimeout(() => {
       hostFetch(id, "", { method: "PATCH", body: JSON.stringify({ title, entries, theme }) })
         .then(() => {
           setSaveState("saved");
           rememberHost(id, hostKeyFor(id)!, title);
         })
-        .catch((e) => {
-          console.error(e);
-          setSaveState("error");
-        });
+        .catch(() => setSaveState("error"));
     }, 600);
     return () => clearTimeout(t);
   }, [title, entries, theme, loaded, id]);
@@ -93,9 +90,11 @@ export function Editor({ id }: { id: string }) {
     },
   };
 
+  const t = resolveTheme(theme);
   const slices = useMemo(() => buildSlices(entries), [entries]);
   const errors = validateEntries(title, entries);
   const pct = chances(entries);
+  const lines = text.split("\n").filter((l) => l.trim()).length;
 
   const lock = async () => {
     setLockStep("busy");
@@ -116,125 +115,129 @@ export function Editor({ id }: { id: string }) {
       <Shell>
         <div className="empty">
           <h1>No host access</h1>
-          <p className="muted">This browser doesn’t have the host link for this draw. Open the private host link you saved when you created it.</p>
-          <Link href={`/d/${id}`}>View the public page</Link>
+          <p className="muted">This browser doesn’t have the host link for this draw. Open the private link you saved when you created it.</p>
+          <Link href={`/d/${id}`} className="btn btn-ghost">View public page</Link>
         </div>
       </Shell>
     );
-  if (notFound) return <Shell><div className="empty"><h1>Draw not found</h1><Link href="/host">Back to your draws</Link></div></Shell>;
+  if (notFound)
+    return (
+      <Shell>
+        <div className="empty">
+          <h1>Draw not found</h1>
+          <Link href="/host" className="btn btn-ghost">Your draws</Link>
+        </div>
+      </Shell>
+    );
   if (!loaded) return <Shell><p className="muted center pad">Loading…</p></Shell>;
 
   return (
-    <Shell theme={theme} right={<span className={`save save-${saveState}`}>{saveState === "saving" ? "Saving…" : saveState === "error" ? "Not saved" : "Saved"}</span>}>
+    <Shell
+      theme={theme}
+      right={
+        <span className={`save save-${saveState}`}>
+          {saveState === "saving" ? "Saving…" : saveState === "error" ? "Couldn’t save" : "Saved"}
+        </span>
+      }
+    >
       <div className="crumbs">
-        <Link href="/host">← Your draws</Link>
-        <span className="badge badge-draft">Draft</span>
+        <Link href="/host">Your draws</Link>
+        <span>/</span>
+        <span>Draft</span>
       </div>
 
-      <label className="field">
-        <span>Title</span>
-        <input
-          className="input input-title"
-          value={title}
-          maxLength={LIMITS.titleMax}
-          placeholder="e.g. Christmas raffle 2026"
-          onChange={(e) => edit.title(e.target.value)}
-        />
-      </label>
-
-      <div className="editor-grid">
-        <section className="panel">
-          <h2>The list</h2>
+      <div className="editor">
+        <div className="surface editor-preview">
+          <Wheel entries={entries} slices={slices} palette={t.palette} />
           <p className="fine">
-            One line per ticket. A name that appears more than once gets more slices — three lines of
-            “Jonas” means three times the chance.
+            {slices.length ? `${entries.length} outcomes · ${slices.length} slices` : "Add names to see the wheel"}
           </p>
-          <textarea
-            className="input list-input"
-            value={text}
-            placeholder={EXAMPLE}
-            spellCheck={false}
-            rows={10}
-            onChange={(e) => edit.text(e.target.value)}
-          />
-          <div className="fine">
-            {text.split("\n").filter((l) => l.trim()).length} lines → {entries.length} outcomes
-          </div>
-        </section>
-
-        <section className="panel">
-          <h2>Outcomes</h2>
-          {entries.length === 0 ? (
-            <p className="muted">Add names to the list and they show up here.</p>
-          ) : (
-            <ul className="outcomes">
-              {entries.map((e, i) => (
-                <Outcome
-                  key={e.name}
-                  entry={e}
-                  index={i}
-                  chance={pct[i]}
-                  color={entryColor(entries, i)}
-                  onChange={(next) => edit.entries(entries.map((x, j) => (j === i ? next : x)))}
-                  onRemove={() => edit.entries(entries.filter((_, j) => j !== i))}
-                />
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
-
-      <LookPanel theme={theme} onChange={edit.theme} />
-
-      <HostLinkPanel id={id} />
-
-      <section className="panel preview">
-        <h2>Preview</h2>
-        <div className="preview-wheel">
-          <Wheel entries={entries} slices={slices} label={slices.length ? `${slices.length} slices` : "Empty"} />
         </div>
-        {slices.length > 1 && sameNeighbours(slices) > 0 && (
-          <p className="fine center">
-            One name has most of the tickets, so some of its slices have to sit next to each other.
-          </p>
-        )}
-      </section>
 
-      <section className="panel lockbox">
-        <h2>Lock the list</h2>
-        <p className="fine">
-          Locking freezes the list and publishes its fingerprint. After that nothing can be changed or deleted, and
-          the public link goes live. The wheel can then be spun exactly once.
-        </p>
-        {errors.length > 0 && (
-          <ul className="errors">
-            {errors.map((e) => (
-              <li key={e}>{e}</li>
-            ))}
-          </ul>
-        )}
-        {lockStep === "idle" && (
-          <div className="row">
-            <button className="btn btn-primary" disabled={errors.length > 0} onClick={() => setLockStep("confirm")}>
-              Lock list
-            </button>
-            <DeleteDraft id={id} />
-          </div>
-        )}
-        {lockStep === "confirm" && (
-          <div className="confirm">
-            <p>
-              Lock {entries.length} outcomes ({slices.length} slices)? This can’t be undone.
-            </p>
-            <div className="row">
-              <button className="btn btn-primary" onClick={lock}>Yes, lock it</button>
-              <button className="btn btn-ghost" onClick={() => setLockStep("idle")}>Cancel</button>
+        <div className="editor-side">
+          <input
+            className="title-input"
+            value={title}
+            maxLength={LIMITS.titleMax}
+            placeholder="Name your draw"
+            onChange={(e) => edit.title(e.target.value)}
+            aria-label="Title"
+          />
+
+          <div>
+            <div className="block-head">
+              <h2>List</h2>
+              <span className="fine">{lines} tickets</span>
             </div>
+            <textarea
+              className="input list-input"
+              value={text}
+              placeholder={EXAMPLE}
+              spellCheck={false}
+              rows={8}
+              onChange={(e) => edit.text(e.target.value)}
+              aria-label="One name per line"
+            />
+            <p className="fine" style={{ marginTop: 8 }}>One name per line. Repeat a name to give it more chances.</p>
           </div>
-        )}
-        {lockStep === "busy" && <p className="muted">Locking…</p>}
-        {lockError && <p className="error">{lockError}</p>}
-      </section>
+
+          {entries.length > 0 && (
+            <div>
+              <div className="block-head">
+                <h2>Outcomes</h2>
+                <span className="fine">Add a picture or colour</span>
+              </div>
+              <ul className="card outcomes">
+                {entries.map((e, i) => (
+                  <Outcome
+                    key={e.name}
+                    entry={e}
+                    chance={pct[i]}
+                    color={entryColor(entries, i, t.palette)}
+                    onChange={(next) => edit.entries(entries.map((x, j) => (j === i ? next : x)))}
+                    onRemove={() => edit.entries(entries.filter((_, j) => j !== i))}
+                  />
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <Appearance theme={theme} onChange={edit.theme} />
+
+          <div className="card lockbar">
+            {errors.length > 0 && (
+              <ul className="errors">
+                {errors.slice(0, 4).map((e) => (
+                  <li key={e}>{e}</li>
+                ))}
+              </ul>
+            )}
+            {lockStep === "idle" && (
+              <>
+                <button className="btn btn-primary btn-lg" disabled={errors.length > 0} onClick={() => setLockStep("confirm")}>
+                  Lock list and get link
+                </button>
+                <p className="fine">Locking freezes the list for good. Then the public link opens and you can spin once.</p>
+              </>
+            )}
+            {lockStep === "confirm" && (
+              <>
+                <p style={{ margin: 0 }}>
+                  Lock {entries.length} outcomes and {slices.length} tickets? This can’t be undone.
+                </p>
+                <div className="row">
+                  <button className="btn btn-primary" onClick={lock}>Lock it</button>
+                  <button className="btn btn-quiet" onClick={() => setLockStep("idle")}>Cancel</button>
+                </div>
+              </>
+            )}
+            {lockStep === "busy" && <p className="muted" style={{ margin: 0 }}>Locking…</p>}
+            {lockError && <p className="error">{lockError}</p>}
+          </div>
+
+          <HostLink id={id} />
+        </div>
+      </div>
     </Shell>
   );
 }
@@ -243,9 +246,8 @@ function Outcome({
   entry, chance, color, onChange, onRemove,
 }: {
   entry: Entry;
-  index: number;
-  color: string;
   chance: number;
+  color: string;
   onChange: (e: Entry) => void;
   onRemove: () => void;
 }) {
@@ -261,9 +263,9 @@ function Outcome({
 
   return (
     <li className="outcome">
-      <button className="avatar-btn" onClick={() => file.current?.click()} title="Add a picture">
-        <Avatar entry={entry} color={color} size={44} />
-        {!entry.image && <span className="avatar-plus">+</span>}
+      <button className="avatar-btn" onClick={() => file.current?.click()} title={entry.image ? "Change picture" : "Add a picture"}>
+        <Avatar entry={entry} color={color} size={36} />
+        <span className={`plus ${entry.image ? "" : "always"}`}>+</span>
       </button>
       <input
         ref={file}
@@ -284,7 +286,7 @@ function Outcome({
       />
       <div className="outcome-main">
         <input
-          className="input input-name"
+          className="name-input"
           value={name}
           maxLength={LIMITS.nameMax}
           onChange={(e) => setName(e.target.value)}
@@ -293,15 +295,12 @@ function Outcome({
           aria-label="Name"
         />
         <div className="outcome-sub">
-          {chance.toFixed(chance < 10 ? 1 : 0)}% chance
+          <span className="num">{chance.toFixed(chance < 10 ? 1 : 0)}%</span>
           <label className="color-dot" title="Slice colour" style={{ background: color }}>
-            <input type="color" value={color.startsWith("#") ? color : "#ff6f59"} onChange={(ev) => onChange({ ...entry, color: ev.target.value })} />
+            <input type="color" value={color.startsWith("#") ? color : "#999999"} onChange={(ev) => onChange({ ...entry, color: ev.target.value })} />
           </label>
-          {entry.image && (
-            <button className="link" onClick={() => onChange({ ...entry, image: null })}>
-              remove picture
-            </button>
-          )}
+          {entry.color && <button className="link" onClick={() => onChange({ ...entry, color: null })}>reset</button>}
+          {entry.image && <button className="link" onClick={() => onChange({ ...entry, image: null })}>remove picture</button>}
         </div>
         {imgError && <div className="error">{imgError}</div>}
       </div>
@@ -309,12 +308,8 @@ function Outcome({
         <button onClick={() => (entry.weight <= 1 ? onRemove() : onChange({ ...entry, weight: entry.weight - 1 }))} aria-label="One ticket less">
           −
         </button>
-        <span className="num">×{entry.weight}</span>
-        <button
-          disabled={entry.weight >= LIMITS.weightMax}
-          onClick={() => onChange({ ...entry, weight: entry.weight + 1 })}
-          aria-label="One ticket more"
-        >
+        <span className="num">{entry.weight}</span>
+        <button disabled={entry.weight >= LIMITS.weightMax} onClick={() => onChange({ ...entry, weight: entry.weight + 1 })} aria-label="One ticket more">
           +
         </button>
       </div>
@@ -322,76 +317,50 @@ function Outcome({
   );
 }
 
-function DeleteDraft({ id }: { id: string }) {
-  const router = useRouter();
-  const [sure, setSure] = useState(false);
-  return sure ? (
-    <span className="row">
-      <button
-        className="btn btn-danger"
-        onClick={async () => {
-          await hostFetch(id, "", { method: "DELETE" });
-          forgetHost(id);
-          router.replace("/host");
-        }}
-      >
-        Delete draft
-      </button>
-      <button className="btn btn-ghost" onClick={() => setSure(false)}>Keep</button>
-    </span>
-  ) : (
-    <button className="btn btn-ghost" onClick={() => setSure(true)}>Delete…</button>
-  );
-}
-
-function LookPanel({ theme, onChange }: { theme: Theme; onChange: (t: Theme) => void }) {
+function Appearance({ theme, onChange }: { theme: Theme; onChange: (t: Theme) => void }) {
   const t = resolveTheme(theme);
   const [logoError, setLogoError] = useState<string | null>(null);
-  const [bgHint, setBgHint] = useState(false);
   return (
-    <section className="panel">
-      <h2>Look &amp; feel</h2>
-      <div className="look">
-        <div>
-          <div className="look-label">Background</div>
-          <div className="swatches">
-            {BG_PRESETS.map((p) => (
-              <button key={p.value} className={`swatch-btn ${t.bg === p.value ? "on" : ""}`} style={{ background: p.value }} title={p.name} onClick={() => onChange({ bg: p.value })} />
+    <div>
+      <div className="block-head">
+        <h2>Appearance</h2>
+      </div>
+      <div>
+        <div className="prop">
+          <span>Colours</span>
+          <div className="segmented" role="radiogroup">
+            {(Object.keys(PALETTES) as PaletteName[]).map((p) => (
+              <button key={p} className={t.palette === p ? "on" : ""} role="radio" aria-checked={t.palette === p} onClick={() => onChange({ palette: p })}>
+                <span className="chips" aria-hidden>
+                  {PALETTES[p].colors.slice(0, 3).map((c) => (
+                    <i key={c} style={{ background: c }} />
+                  ))}
+                </span>
+                {PALETTES[p].label}
+              </button>
             ))}
-            <label className="swatch-btn swatch-custom" title="Custom colour">
-              <input
-                type="color"
-                value={t.bg}
-                onChange={(e) => {
-                  const ok = isHex(e.target.value) && darkEnough(e.target.value);
-                  setBgHint(!ok);
-                  if (ok) onChange({ bg: e.target.value });
-                }}
-              />
-            </label>
           </div>
-          {bgHint && <p className="fine">Pick a darker colour so white text stays readable.</p>}
         </div>
-        <div>
-          <div className="look-label">Accent (pointer &amp; buttons)</div>
+        <div className="prop">
+          <span>Accent</span>
           <div className="swatches">
             {ACCENT_PRESETS.map((c) => (
-              <button key={c} className={`swatch-btn ${t.accent === c ? "on" : ""}`} style={{ background: c }} onClick={() => onChange({ accent: c })} />
+              <button key={c} className={`swatch ${t.accent === c ? "on" : ""}`} style={{ background: c }} onClick={() => onChange({ accent: c })} aria-label={`Accent ${c}`} />
             ))}
-            <label className="swatch-btn swatch-custom" title="Custom colour">
+            <label className={`swatch swatch-custom ${ACCENT_PRESETS.includes(t.accent) ? "" : "on"}`} title="Custom colour">
               <input type="color" value={t.accent} onChange={(e) => onChange({ accent: e.target.value })} />
             </label>
           </div>
         </div>
-        <div>
-          <div className="look-label">Your logo</div>
+        <div className="prop">
+          <span>Logo</span>
           <div className="row">
             {t.logo && (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={t.logo} alt="" className="logo-preview" />
             )}
-            <label className="btn btn-ghost">
-              {t.logo ? "Replace" : "Upload logo"}
+            <label className="btn btn-ghost btn-sm">
+              {t.logo ? "Replace" : "Upload"}
               <input
                 type="file"
                 accept="image/*"
@@ -411,32 +380,51 @@ function LookPanel({ theme, onChange }: { theme: Theme; onChange: (t: Theme) => 
             </label>
             {t.logo && <button className="link" onClick={() => onChange({ logo: null })}>Remove</button>}
           </div>
-          {logoError && <p className="error">{logoError}</p>}
         </div>
+        {logoError && <p className="error">{logoError}</p>}
       </div>
-    </section>
+    </div>
   );
 }
 
-function HostLinkPanel({ id }: { id: string }) {
+function HostLink({ id }: { id: string }) {
   const [copied, setCopied] = useState(false);
+  const router = useRouter();
+  const [sure, setSure] = useState(false);
   return (
-    <section className="panel">
-      <h2>Your host link</h2>
+    <div className="stack" style={{ gap: 10 }}>
       <p className="fine">
-        There are no accounts. This private link is what lets you edit, lock and spin, so save it somewhere (it’s also
-        remembered in this browser). Don’t share it. Viewers get the public link once the list is locked.
+        No account needed. Your private host link is how you get back to this draw, so keep it somewhere safe and don’t share it.
       </p>
-      <button
-        className="btn btn-ghost"
-        onClick={async () => {
-          await navigator.clipboard.writeText(hostLink(id, hostKeyFor(id)!));
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1800);
-        }}
-      >
-        {copied ? "Host link copied ✓" : "Copy private host link"}
-      </button>
-    </section>
+      <div className="row">
+        <button
+          className="btn btn-ghost btn-sm"
+          onClick={async () => {
+            await navigator.clipboard.writeText(hostLink(id, hostKeyFor(id)!));
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1600);
+          }}
+        >
+          {copied ? "Copied" : "Copy private host link"}
+        </button>
+        {sure ? (
+          <>
+            <button
+              className="btn btn-danger btn-sm"
+              onClick={async () => {
+                await hostFetch(id, "", { method: "DELETE" });
+                forgetHost(id);
+                router.replace("/host");
+              }}
+            >
+              Delete draft
+            </button>
+            <button className="btn btn-quiet btn-sm" onClick={() => setSure(false)}>Keep</button>
+          </>
+        ) : (
+          <button className="btn btn-quiet btn-sm" onClick={() => setSure(true)}>Delete…</button>
+        )}
+      </div>
+    </div>
   );
 }
