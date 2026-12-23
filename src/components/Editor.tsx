@@ -8,7 +8,7 @@ import {
   ACCENT_PRESETS, LIMITS, PALETTES, buildSlices, chances, entryColor, listFromEntries, parseList, resolveTheme,
   validateEntries, type Draw, type Entry, type PaletteName, type Theme,
 } from "@/lib/draw";
-import { Wheel } from "./Wheel";
+import { TestSpin } from "./TestSpin";
 import { Avatar } from "./bits";
 import { Shell } from "./Shell";
 import { useNow } from "@/lib/ui-hooks";
@@ -158,9 +158,11 @@ export function Editor({ id }: { id: string }) {
 
       <div className="editor">
         <div className="surface editor-preview">
-          <Wheel entries={entries} slices={slices} palette={t.palette} />
+          <TestSpin entries={entries} slices={slices} palette={t.palette} />
           <p className="fine">
-            {slices.length ? `${entries.length} outcomes · ${slices.length} slices` : "Add names to see the wheel"}
+            {slices.length
+              ? `${entries.length} outcomes · ${slices.length} slices · test spins aren't saved or shown to anyone`
+              : "Add names to see the wheel"}
           </p>
         </div>
 
