@@ -12,7 +12,15 @@ const TEST_LEAD_MS = 600;
  * The editor's wheel, with a practice spin. It runs only in this browser,
  * uses Math.random and saves nothing: the real draw is still spun once, on the server.
  */
-export function TestSpin({ entries, slices, palette }: { entries: Entry[]; slices: number[]; palette?: PaletteName }) {
+export function TestSpin({
+  entries, slices, palette, labels = { first: "Test spin", again: "Test again" }, note = "Test spin only. Nothing was saved.",
+}: {
+  entries: Entry[];
+  slices: number[];
+  palette?: PaletteName;
+  labels?: { first: string; again: string };
+  note?: string;
+}) {
   const reduced = usePrefersReducedMotion();
   const [test, setTest] = useState<{ result: SpinResult; spunAt: number; key: string } | null>(null);
   const [burst, setBurst] = useState(0);
@@ -57,11 +65,11 @@ export function TestSpin({ entries, slices, palette }: { entries: Entry[]; slice
         reducedMotion={reduced}
         onPhase={(p) => setSpinning(p === "countdown" || p === "spinning")}
         onLanded={() => setBurst((b) => b + 1)}
-        after={<p className="fine">Test spin only. Nothing was saved.</p>}
+        after={<p className="fine">{note}</p>}
       />
       <div className="row test-spin-row">
         <button className="btn btn-ghost" onClick={spin} disabled={!canSpin}>
-          {active ? "Test again" : "Test spin"}
+          {active ? labels.again : labels.first}
         </button>
         <SoundToggle />
       </div>

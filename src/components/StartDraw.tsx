@@ -8,11 +8,11 @@ export function useStartDraw() {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const start = async () => {
+  const start = async (draft: { title?: string; entries?: unknown } = {}) => {
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch("/api/draws", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+      const res = await fetch("/api/draws", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(draft) });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error ?? "Could not create a draw.");
       rememberHost(body.id, body.hostKey);
@@ -29,7 +29,7 @@ export function StartDraw({ className = "btn btn-primary", label = "Start a draw
   const { start, busy, error } = useStartDraw();
   return (
     <>
-      <button className={className} onClick={start} disabled={busy}>
+      <button className={className} onClick={() => start()} disabled={busy}>
         {busy ? "Creating…" : label}
       </button>
       {error && <span className="error" role="alert">{error}</span>}

@@ -41,7 +41,7 @@ export function Dashboard() {
       <div className="narrow">
         <div className="page-head">
           <h1>Your draws</h1>
-          <button className="btn btn-primary" onClick={create} disabled={busy}>
+          <button className="btn btn-primary" onClick={() => create()} disabled={busy}>
             {busy ? "Creating…" : "New draw"}
           </button>
         </div>
@@ -52,7 +52,7 @@ export function Dashboard() {
           <div className="surface empty" style={{ padding: "64px 24px" }}>
             <h2>No draws yet</h2>
             <p className="muted" style={{ margin: 0 }}>Paste a list, lock it, spin it. No account needed.</p>
-            <button className="btn btn-primary" onClick={create} disabled={busy}>Start a draw</button>
+            <button className="btn btn-primary" onClick={() => create()} disabled={busy}>Start a draw</button>
           </div>
         ) : (
           <ul className="card draw-list">

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Brand } from "@/components/bits";
-import { DemoWheel } from "@/components/DemoWheel";
+import { PlayWheel } from "@/components/PlayWheel";
 import { SiteFooter } from "@/components/SiteFooter";
 import { StartDraw } from "@/components/StartDraw";
 import type { Metadata } from "next";
@@ -37,8 +37,8 @@ export default function Home() {
         <p className="fine">No account needed</p>
       </section>
 
-      <section className="surface demo" aria-label="Example wheel">
-        <DemoWheel />
+      <section className="surface demo" aria-label="Try the wheel">
+        <PlayWheel />
       </section>
 
       <section className="steps">
