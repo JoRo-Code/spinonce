@@ -94,6 +94,10 @@ export type Draw = {
   spunAt?: number | null;
   result?: SpinResult;
   theme?: Theme | null;
+  /** Host's photo for link previews (a public Blob URL). Frozen when locked. */
+  cover?: string | null;
+  /** IANA time zone the host scheduled in, so previews can say "20:00" in their time. */
+  timeZone?: string | null;
 };
 
 export const LIMITS = {

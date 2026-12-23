@@ -36,5 +36,7 @@ export function toDraw(snap: DocumentSnapshot): Draw | null {
     spunAt: ms(d.spunAt),
     result: d.result,
     theme: d.theme ?? null,
+    cover: typeof d.cover === "string" ? d.cover : null,
+    timeZone: typeof d.timeZone === "string" ? d.timeZone : null,
   };
 }

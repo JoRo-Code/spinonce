@@ -30,6 +30,8 @@ export const getDrawAdmin = cache(async function getDrawAdmin(id: string): Promi
       createdAt: ms(d.createdAt), updatedAt: ms(d.updatedAt), lockedAt: ms(d.lockedAt), scheduledAt: ms(d.scheduledAt),
       slices: d.slices, hash: d.hash, spunAt: ms(d.spunAt), result: d.result,
       theme: d.theme ?? null,
+      cover: typeof d.cover === "string" ? d.cover : null,
+      timeZone: typeof d.timeZone === "string" ? d.timeZone : null,
     };
   } catch (e) {
     console.error("getDrawAdmin failed", e);

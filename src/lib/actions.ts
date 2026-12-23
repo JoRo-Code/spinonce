@@ -77,7 +77,16 @@ const cleanTitle = (t: unknown) => (typeof t === "string" ? t.slice(0, LIMITS.ti
 
 // ---- Lifecycle -------------------------------------------------------------
 
-export type DraftInput = { title?: unknown; entries?: unknown; theme?: unknown; scheduledAt?: unknown };
+export type DraftInput = { title?: unknown; entries?: unknown; theme?: unknown; scheduledAt?: unknown; timeZone?: unknown };
+
+function cleanTimeZone(v: unknown): string | null {
+  if (typeof v !== "string" || v.length > 64) return null;
+  try {
+    return new Intl.DateTimeFormat("en", { timeZone: v }).resolvedOptions().timeZone;
+  } catch {
+    return null;
+  }
+}
 
 /** null clears the schedule; a number is server-time ms. Range is checked again when locking. */
 function cleanSchedule(v: unknown): Timestamp | null {
@@ -121,19 +130,35 @@ export async function updateDraft(id: string, input: DraftInput): Promise<void> 
     if (input.entries !== undefined) patch.entries = cleanEntries(input.entries);
     if (input.theme !== undefined) patch.theme = cleanTheme(input.theme);
     if (input.scheduledAt !== undefined) patch.scheduledAt = cleanSchedule(input.scheduledAt);
+    if (input.timeZone !== undefined) patch.timeZone = cleanTimeZone(input.timeZone);
     tx.update(ref, patch);
   });
 }
 
-/** Deletes a DRAFT. Locked draws can never be deleted. */
-export async function deleteDraft(id: string): Promise<void> {
+/** Sets or clears a DRAFT's cover photo URL. Returns the previous one, so the caller can delete the file. */
+export async function setCover(id: string, url: string | null): Promise<string | null> {
   const ref = draws().doc(id);
-  await adminDb().runTransaction(async (tx) => {
+  return adminDb().runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw new ActionError(404, "Draw not found.");
+    if (snap.get("status") !== "draft" || snap.get("lockedAt")) throw new ActionError(409, "This draw is locked and can't be changed.");
+    const prev = snap.get("cover");
+    tx.update(ref, { cover: url, updatedAt: FieldValue.serverTimestamp() });
+    return typeof prev === "string" ? prev : null;
+  });
+}
+
+/** Deletes a DRAFT. Locked draws can never be deleted. */
+export async function deleteDraft(id: string): Promise<string | null> {
+  const ref = draws().doc(id);
+  return adminDb().runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists) throw new ActionError(404, "Draw not found.");
     if (snap.get("status") !== "draft" || snap.get("lockedAt")) throw new ActionError(409, "Locked draws can't be deleted.");
     tx.delete(ref);
     tx.delete(secrets().doc(id));
+    const cover = snap.get("cover");
+    return typeof cover === "string" ? cover : null;
   });
 }
 

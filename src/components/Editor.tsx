@@ -9,6 +9,7 @@ import {
   validateEntries, type Draw, type Entry, type PaletteName, type Theme,
 } from "@/lib/draw";
 import { TestSpin } from "./TestSpin";
+import { LinkPreview } from "./LinkPreview";
 import { Avatar } from "./bits";
 import { Shell } from "./Shell";
 import { useNow } from "@/lib/ui-hooks";
@@ -60,7 +61,7 @@ export function Editor({ id }: { id: string }) {
     if (!loaded || !dirty.current) return;
     Promise.resolve().then(() => setSaveState("saving"));
     const t = setTimeout(() => {
-      hostFetch(id, "", { method: "PATCH", body: JSON.stringify({ title, entries, theme, scheduledAt }) })
+      hostFetch(id, "", { method: "PATCH", body: JSON.stringify({ title, entries, theme, scheduledAt, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }) })
         .then(() => {
           setSaveState("saved");
           rememberHost(id, hostKeyFor(id)!, title);
@@ -110,7 +111,7 @@ export function Editor({ id }: { id: string }) {
     setLockError(null);
     try {
       // Make sure the server locks exactly what is on screen.
-      await hostFetch(id, "", { method: "PATCH", body: JSON.stringify({ title, entries, theme, scheduledAt }) });
+      await hostFetch(id, "", { method: "PATCH", body: JSON.stringify({ title, entries, theme, scheduledAt, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }) });
       await hostFetch(id, "/lock", { method: "POST" });
       router.push(`/d/${id}`);
     } catch (e) {
@@ -216,6 +217,8 @@ export function Editor({ id }: { id: string }) {
           <When value={scheduledAt} onChange={edit.schedule} />
 
           <Appearance theme={theme} onChange={edit.theme} />
+
+          <LinkPreview id={id} title={title} saved={saveState === "saved"} stamp={JSON.stringify([title, entries, theme, scheduledAt])} />
 
           <div className="card lockbar">
             {errors.length > 0 && (

@@ -39,3 +39,16 @@ export async function hostFetch(id: string, path: string, init: RequestInit = {}
   if (!res.ok) throw new Error(body.error ?? "Something went wrong.");
   return body;
 }
+
+/** Like hostFetch, for binary bodies or responses (cover upload, preview image). */
+export async function hostFetchRaw(id: string, path: string, init: RequestInit = {}) {
+  const res = await fetch(`/api/draws/${id}${path}`, {
+    ...init,
+    headers: { "x-host-key": hostKeyFor(id) ?? "", ...(init.headers ?? {}) },
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body.error ?? "Something went wrong.");
+  }
+  return res;
+}

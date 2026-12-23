@@ -9,13 +9,15 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@vercel/blob": "^3.0.1",
     "firebase": "^13.5.1",
     "firebase-admin": "^14.7.0",
     "nanoid": "^6.0.2",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "server-only": "^0.0.1"
+    "server-only": "^0.0.1",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

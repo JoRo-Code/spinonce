@@ -24,3 +24,18 @@ export async function fileToThumb(file: File, { square = true } = {}): Promise<s
   }
   throw new Error("That picture is too detailed to shrink enough. Try another one.");
 }
+
+/** Scales a photo down to at most 1600 px on the long side, as JPEG, for the share-card cover. */
+export async function fileToCover(file: File): Promise<Blob> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  for (const q of [0.86, 0.75, 0.6]) {
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", q));
+    if (blob && blob.size <= 1_400_000) return blob;
+  }
+  throw new Error("That photo is too large. Try a smaller one.");
+}
