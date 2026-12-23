@@ -9,6 +9,7 @@ import {
   buildSlices, canonicalList, hashList, inkOn, resolveTheme, sliceUnderPointer, type Draw, type Theme,
 } from "@/lib/draw";
 import { SpinStage, type Phase } from "./SpinStage";
+import { ScheduledCountdown, useScheduledTrigger } from "./Scheduled";
 import { Brand, CopyLink, EntriesTable, LiveStatus, StatusTag, Time } from "./bits";
 
 type Load = { state: "loading" } | { state: "missing" } | { state: "private" } | { state: "ok"; draw: Draw };
@@ -35,6 +36,7 @@ export function DrawView({ id }: { id: string }) {
 
   const draw = load.state === "ok" ? load.draw : null;
   const watching = usePresence(id, !!draw && draw.status !== "draft");
+  useScheduledTrigger(id, draw?.scheduledAt, draw?.status === "locked", offset);
 
   if (load.state === "loading") return <Shell><p className="muted center pad">Loading…</p></Shell>;
   if (load.state === "missing") return <Shell><Empty title="Draw not found" text="Check the link and try again." /></Shell>;
@@ -75,10 +77,19 @@ export function DrawView({ id }: { id: string }) {
             onPhase={setPhase}
             after={
               <p className="fine">
-                Drawn <Time ms={draw.spunAt} />
+                Drawn <Time ms={draw.spunAt && draw.result ? draw.spunAt + draw.result.leadMs : draw.spunAt} />
               </p>
             }
-            idle={draw.status === "locked" && (isHost ? <HostSpin id={draw.id} /> : <p className="muted">Waiting for the host to spin.</p>)}
+            idle={
+              draw.status === "locked" &&
+              (draw.scheduledAt ? (
+                <ScheduledCountdown at={draw.scheduledAt} serverOffset={offset} />
+              ) : isHost ? (
+                <HostSpin id={draw.id} />
+              ) : (
+                <p className="muted">Waiting for the host to spin.</p>
+              ))
+            }
           />
         </section>
 
@@ -160,11 +171,20 @@ function Record({ draw, revealed }: { draw: Draw; revealed: boolean }) {
             </span>
             <Time ms={draw.lockedAt} />
           </li>
+          {draw.scheduledAt && (
+            <li>
+              <span className="what">
+                Spin time fixed
+                <span className="sub">Set before locking, can’t be changed</span>
+              </span>
+              <Time ms={draw.scheduledAt} />
+            </li>
+          )}
           {draw.spunAt ? (
             <>
               <li>
-                <span className="what">Wheel spun, once</span>
-                <Time ms={draw.spunAt} />
+                <span className="what">{draw.scheduledAt ? "Wheel spun automatically, once" : "Wheel spun, once"}</span>
+                <Time ms={draw.spunAt && draw.result ? draw.spunAt + draw.result.leadMs : draw.spunAt} />
               </li>
               <li>
                 <span className="what">

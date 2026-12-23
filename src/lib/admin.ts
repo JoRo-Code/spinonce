@@ -26,7 +26,7 @@ export async function getDrawAdmin(id: string): Promise<Draw | null> {
     const d = snap.data()!;
     return {
       id, title: d.title ?? "", entries: d.entries ?? [], status: d.status,
-      createdAt: ms(d.createdAt), updatedAt: ms(d.updatedAt), lockedAt: ms(d.lockedAt),
+      createdAt: ms(d.createdAt), updatedAt: ms(d.updatedAt), lockedAt: ms(d.lockedAt), scheduledAt: ms(d.scheduledAt),
       slices: d.slices, hash: d.hash, spunAt: ms(d.spunAt), result: d.result,
       theme: d.theme ?? null,
     };

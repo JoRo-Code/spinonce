@@ -1,10 +1,10 @@
 import "server-only";
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
-import { FieldValue } from "firebase-admin/firestore";
+import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { customAlphabet } from "nanoid";
 import { adminDb } from "./admin";
 import {
-  IMAGE_MAX_CHARS, isPalette, LEAD_MS, LIMITS, MIN_TURNS, SPIN_MS, buildSlices, hashList, isHex, normalizeEntries, rotationFor,
+  IMAGE_MAX_CHARS, isPalette, LEAD_MS, LIMITS, MIN_LEAD_MS, MIN_TURNS, SCHEDULE_MAX_AHEAD_MS, SCHEDULE_MIN_AHEAD_MS, SPIN_MS, buildSlices, hashList, isHex, normalizeEntries, rotationFor,
   validateEntries, type Entry, type SpinResult, type Theme,
 } from "./draw";
 
@@ -77,7 +77,15 @@ const cleanTitle = (t: unknown) => (typeof t === "string" ? t.slice(0, LIMITS.ti
 
 // ---- Lifecycle -------------------------------------------------------------
 
-export type DraftInput = { title?: unknown; entries?: unknown; theme?: unknown };
+export type DraftInput = { title?: unknown; entries?: unknown; theme?: unknown; scheduledAt?: unknown };
+
+/** null clears the schedule; a number is server-time ms. Range is checked again when locking. */
+function cleanSchedule(v: unknown): Timestamp | null {
+  if (v === null || v === "" || v === undefined) return null;
+  const n = typeof v === "number" ? v : typeof v === "string" ? Date.parse(v) : NaN;
+  if (!Number.isFinite(n) || n > Date.now() + SCHEDULE_MAX_AHEAD_MS) throw new ActionError(400, "That time doesn't look right.");
+  return Timestamp.fromMillis(Math.round(n));
+}
 
 /** Creates a DRAFT. Returns the id and the host key (shown once). */
 export async function createDraw(input: DraftInput, opts: { apiKeyId?: string } = {}) {
@@ -112,6 +120,7 @@ export async function updateDraft(id: string, input: DraftInput): Promise<void> 
     if (input.title !== undefined) patch.title = cleanTitle(input.title);
     if (input.entries !== undefined) patch.entries = cleanEntries(input.entries);
     if (input.theme !== undefined) patch.theme = cleanTheme(input.theme);
+    if (input.scheduledAt !== undefined) patch.scheduledAt = cleanSchedule(input.scheduledAt);
     tx.update(ref, patch);
   });
 }
@@ -140,6 +149,9 @@ export async function lockDraw(id: string): Promise<{ hash: string; slices: numb
     const entries = normalizeEntries((d.entries ?? []) as Entry[]);
     const errors = validateEntries(d.title ?? "", entries);
     if (errors.length) throw new ActionError(400, errors.join(" "));
+    const at = d.scheduledAt instanceof Timestamp ? d.scheduledAt.toMillis() : null;
+    if (at !== null && at < Date.now() + SCHEDULE_MIN_AHEAD_MS)
+      throw new ActionError(400, "The scheduled time has to be at least a minute from now.");
 
     const slices = buildSlices(entries);
     const hash = await hashList(entries, slices);
@@ -155,8 +167,13 @@ export async function lockDraw(id: string): Promise<{ hash: string; slices: numb
   });
 }
 
-/** LOCKED → SPUN, exactly once. The winner is drawn here with a CSPRNG. Caller must have authorised. */
-export async function spinDraw(id: string): Promise<SpinResult> {
+/**
+ * LOCKED → SPUN, exactly once. The winner is drawn here, at spin time, with a CSPRNG.
+ * - mode "host": the host pressed Spin (caller has checked the host key). Refused before a scheduled time.
+ * - mode "scheduled": anyone may trigger it, but only for a scheduled draw whose time has come.
+ * For scheduled draws the animation is timed to start exactly at the scheduled moment.
+ */
+export async function spinDraw(id: string, mode: "host" | "scheduled" = "host"): Promise<SpinResult> {
   const ref = draws().doc(id);
   return adminDb().runTransaction(async (tx) => {
     const snap = await tx.get(ref);
@@ -164,6 +181,16 @@ export async function spinDraw(id: string): Promise<SpinResult> {
     const d = snap.data()!;
     if (d.status === "spun" || d.spunAt || d.result) throw new ActionError(409, "The wheel has already been spun.");
     if (d.status !== "locked" || !d.lockedAt || !d.hash) throw new ActionError(409, "Lock the list before spinning.");
+
+    const now = Date.now();
+    const at = d.scheduledAt instanceof Timestamp ? d.scheduledAt.toMillis() : null;
+    if (mode === "scheduled" && at === null) throw new ActionError(409, "This draw is spun by its host.");
+    // Allow the trigger up to LEAD_MS early so the animation itself starts on the dot.
+    if (at !== null && now < at - LEAD_MS) {
+      const when = new Date(at).toISOString();
+      throw new ActionError(425, `This draw spins automatically at ${when}.`);
+    }
+    const leadMs = at !== null ? Math.max(MIN_LEAD_MS, at - now) : LEAD_MS;
 
     const slices: number[] = d.slices;
     // Every slice is equally likely, so each entry wins with weight / total.
@@ -179,12 +206,13 @@ export async function spinDraw(id: string): Promise<SpinResult> {
       name: d.entries[entryIndex].name,
       rotation: rotationFor(sliceIndex, slices.length, f, turns),
       spinMs: SPIN_MS,
-      leadMs: LEAD_MS,
+      leadMs,
     };
     tx.update(ref, {
       result,
       status: "spun",
-      spunAt: FieldValue.serverTimestamp(),
+      // Our own clock, so spunAt + leadMs is exactly the moment computed above.
+      spunAt: Timestamp.fromMillis(now),
       updatedAt: FieldValue.serverTimestamp(),
     });
     return result;

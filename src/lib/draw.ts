@@ -83,6 +83,8 @@ export type Draw = {
   createdAt: number | null;
   updatedAt: number | null;
   lockedAt?: number | null;
+  /** If set, the wheel spins automatically at this server time (ms). Frozen when the list is locked. */
+  scheduledAt?: number | null;
   slices?: number[];
   hash?: string;
   spunAt?: number | null;
@@ -102,6 +104,11 @@ export const LIMITS = {
 export const SPIN_MS = 9000;
 export const LEAD_MS = 2500;
 export const MIN_TURNS = 8;
+/** Shortest lead time that still lets every viewer receive the result before the animation starts. */
+export const MIN_LEAD_MS = 1500;
+/** A scheduled time must be at least this far ahead when the list is locked. */
+export const SCHEDULE_MIN_AHEAD_MS = 60_000;
+export const SCHEDULE_MAX_AHEAD_MS = 366 * 24 * 3600_000;
 
 /** Returns a list of problems; empty means the entry list can be locked. */
 export function validateEntries(title: string, entries: Entry[]): string[] {

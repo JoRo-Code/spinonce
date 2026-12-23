@@ -11,6 +11,7 @@ import {
 import { Wheel } from "./Wheel";
 import { Avatar } from "./bits";
 import { Shell } from "./DrawView";
+import { useNow } from "@/lib/hooks";
 
 const EXAMPLE = "Oscar\nJonas\nJonas\nSophie";
 
@@ -23,6 +24,7 @@ export function Editor({ id }: { id: string }) {
   const [text, setText] = useState("");
   const [entries, setEntries] = useState<Entry[]>([]);
   const [theme, setTheme] = useState<Theme>({});
+  const [scheduledAt, setScheduledAt] = useState<number | null>(null);
   const [saveState, setSaveState] = useState<"saved" | "saving" | "error">("saved");
   const [lockStep, setLockStep] = useState<"idle" | "confirm" | "busy">("idle");
   const [lockError, setLockError] = useState<string | null>(null);
@@ -46,6 +48,7 @@ export function Editor({ id }: { id: string }) {
         setTitle(d.title);
         setEntries(d.entries);
         setTheme(d.theme ?? {});
+        setScheduledAt(d.scheduledAt ?? null);
         setText(listFromEntries(d.entries));
         setLoaded(true);
       })
@@ -57,7 +60,7 @@ export function Editor({ id }: { id: string }) {
     if (!loaded || !dirty.current) return;
     Promise.resolve().then(() => setSaveState("saving"));
     const t = setTimeout(() => {
-      hostFetch(id, "", { method: "PATCH", body: JSON.stringify({ title, entries, theme }) })
+      hostFetch(id, "", { method: "PATCH", body: JSON.stringify({ title, entries, theme, scheduledAt }) })
         .then(() => {
           setSaveState("saved");
           rememberHost(id, hostKeyFor(id)!, title);
@@ -65,7 +68,7 @@ export function Editor({ id }: { id: string }) {
         .catch(() => setSaveState("error"));
     }, 600);
     return () => clearTimeout(t);
-  }, [title, entries, theme, loaded, id]);
+  }, [title, entries, theme, scheduledAt, loaded, id]);
 
   const edit = {
     title(v: string) {
@@ -76,6 +79,10 @@ export function Editor({ id }: { id: string }) {
       dirty.current = true;
       setText(v);
       setEntries((prev) => parseList(v, prev));
+    },
+    schedule(v: number | null) {
+      dirty.current = true;
+      setScheduledAt(v);
     },
     theme(patch: Theme) {
       dirty.current = true;
@@ -92,7 +99,10 @@ export function Editor({ id }: { id: string }) {
 
   const t = resolveTheme(theme);
   const slices = useMemo(() => buildSlices(entries), [entries]);
-  const errors = validateEntries(title, entries);
+  const now = useNow(10_000);
+  const scheduleError =
+    scheduledAt !== null && now !== null && scheduledAt < now + 60_000 ? "Pick a spin time at least a minute from now." : null;
+  const errors = [...validateEntries(title, entries), ...(scheduleError ? [scheduleError] : [])];
   const pct = chances(entries);
   const lines = text.split("\n").filter((l) => l.trim()).length;
 
@@ -101,7 +111,7 @@ export function Editor({ id }: { id: string }) {
     setLockError(null);
     try {
       // Make sure the server locks exactly what is on screen.
-      await hostFetch(id, "", { method: "PATCH", body: JSON.stringify({ title, entries, theme }) });
+      await hostFetch(id, "", { method: "PATCH", body: JSON.stringify({ title, entries, theme, scheduledAt }) });
       await hostFetch(id, "/lock", { method: "POST" });
       router.push(`/d/${id}`);
     } catch (e) {
@@ -202,6 +212,8 @@ export function Editor({ id }: { id: string }) {
             </div>
           )}
 
+          <When value={scheduledAt} onChange={edit.schedule} />
+
           <Appearance theme={theme} onChange={edit.theme} />
 
           <div className="card lockbar">
@@ -217,13 +229,18 @@ export function Editor({ id }: { id: string }) {
                 <button className="btn btn-primary btn-lg" disabled={errors.length > 0} onClick={() => setLockStep("confirm")}>
                   Lock list and get link
                 </button>
-                <p className="fine">Locking freezes the list for good. Then the public link opens and you can spin once.</p>
+                <p className="fine">
+                  {scheduledAt
+                    ? "Locking freezes the list and the spin time for good. Then the public link opens, and the wheel spins by itself at that time."
+                    : "Locking freezes the list for good. Then the public link opens and you can spin once."}
+                </p>
               </>
             )}
             {lockStep === "confirm" && (
               <>
                 <p style={{ margin: 0 }}>
-                  Lock {entries.length} outcomes and {slices.length} tickets? This can’t be undone.
+                  Lock {entries.length} outcomes and {slices.length} tickets
+                  {scheduledAt ? `, spinning ${formatWhen(scheduledAt)}` : ""}? This can’t be undone.
                 </p>
                 <div className="row">
                   <button className="btn btn-primary" onClick={lock}>Lock it</button>
@@ -425,6 +442,57 @@ function HostLink({ id }: { id: string }) {
           <button className="btn btn-quiet btn-sm" onClick={() => setSure(true)}>Delete…</button>
         )}
       </div>
+    </div>
+  );
+}
+
+const formatWhen = (ms: number) =>
+  new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(ms));
+
+/** <input type="datetime-local"> works in local wall-clock time without a zone. */
+function toLocalInput(ms: number) {
+  const d = new Date(ms);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+function When({ value, onChange }: { value: number | null; onChange: (v: number | null) => void }) {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const suggest = () => {
+    const d = new Date(Date.now() + 60 * 60_000);
+    d.setMinutes(0, 0, 0);
+    return d.getTime();
+  };
+  return (
+    <div>
+      <div className="block-head">
+        <h2>Spin</h2>
+      </div>
+      <div className="segmented" role="radiogroup" style={{ marginBottom: value ? 12 : 0 }}>
+        <button className={value === null ? "on" : ""} role="radio" aria-checked={value === null} onClick={() => onChange(null)}>
+          When I press spin
+        </button>
+        <button className={value !== null ? "on" : ""} role="radio" aria-checked={value !== null} onClick={() => value === null && onChange(suggest())}>
+          At a set time
+        </button>
+      </div>
+      {value !== null && (
+        <div className="stack" style={{ gap: 8 }}>
+          <input
+            type="datetime-local"
+            className="input"
+            value={toLocalInput(value)}
+            onChange={(e) => {
+              const ms = new Date(e.target.value).getTime();
+              if (Number.isFinite(ms)) onChange(ms);
+            }}
+          />
+          <p className="fine">
+            {formatWhen(value)} ({zone}). The wheel spins by itself at this moment for everyone watching. Nobody can spin
+            earlier or move the time after locking, not even you.
+          </p>
+        </div>
+      )}
     </div>
   );
 }

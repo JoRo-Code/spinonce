@@ -19,7 +19,7 @@ export async function PATCH(req: Request, ctx: RouteContext<"/api/draws/[id]">) 
   try {
     await requireHost(req, id);
     const body = await req.json();
-    await updateDraft(id, { title: body.title, entries: body.entries, theme: body.theme });
+    await updateDraft(id, { title: body.title, entries: body.entries, theme: body.theme, scheduledAt: body.scheduledAt });
     return Response.json({ ok: true });
   } catch (e) {
     return actionErrorResponse(e);

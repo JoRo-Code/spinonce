@@ -30,6 +30,7 @@ export function toDraw(snap: DocumentSnapshot): Draw | null {
     createdAt: ms(d.createdAt),
     updatedAt: ms(d.updatedAt),
     lockedAt: ms(d.lockedAt),
+    scheduledAt: ms(d.scheduledAt),
     slices: d.slices,
     hash: d.hash,
     spunAt: ms(d.spunAt),

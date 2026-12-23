@@ -55,3 +55,18 @@ export function usePrefersReducedMotion(): boolean {
     () => false,
   );
 }
+
+/** The current time, refreshed every `everyMs`. Null until mounted. */
+export function useNow(everyMs = 1000): number | null {
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    const first = setTimeout(tick, 0);
+    const t = setInterval(tick, everyMs);
+    return () => {
+      clearTimeout(first);
+      clearInterval(t);
+    };
+  }, [everyMs]);
+  return now;
+}
