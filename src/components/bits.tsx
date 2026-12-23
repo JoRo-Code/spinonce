@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
+import { useMounted } from "@/lib/ui-hooks";
 import { chances, entryColor, type DrawStatus, type Entry, type PaletteName } from "@/lib/draw";
 
 export function BrandMark({ className = "brand-mark" }: { className?: string }) {
@@ -93,7 +94,10 @@ const fmt = (ms: number) =>
   new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "medium" }).format(new Date(ms));
 
 export function Time({ ms }: { ms: number | null | undefined }) {
+  // Shown in the viewer's own time zone, so only after hydration.
+  const mounted = useMounted();
   if (!ms) return <span className="when">—</span>;
+  if (!mounted) return <time dateTime={new Date(ms).toISOString()}>{"\u00a0"}</time>;
   return <time dateTime={new Date(ms).toISOString()}>{fmt(ms)}</time>;
 }
 

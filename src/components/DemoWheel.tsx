@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { buildSlices, easeOutQuart, entryColor, rotationFor, sliceUnderPointer } from "@/lib/draw";
-import { usePrefersReducedMotion } from "@/lib/hooks";
+import { usePrefersReducedMotion } from "@/lib/ui-hooks";
 import { Wheel } from "./Wheel";
 import { Avatar } from "./bits";
 

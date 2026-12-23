@@ -3,19 +3,21 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { doc, onSnapshot } from "firebase/firestore";
 import { db, toDraw } from "@/lib/firebase";
-import { useIsHost, usePrefersReducedMotion, usePresence, useServerOffset } from "@/lib/hooks";
+import { useIsHost, usePresence, useServerOffset } from "@/lib/hooks";
+import { usePrefersReducedMotion } from "@/lib/ui-hooks";
+import { Shell } from "./Shell";
 import { hostFetch } from "@/lib/hostKeys";
 import {
-  buildSlices, canonicalList, hashList, inkOn, resolveTheme, sliceUnderPointer, type Draw, type Theme,
+  buildSlices, canonicalList, hashList, resolveTheme, sliceUnderPointer, type Draw,
 } from "@/lib/draw";
 import { SpinStage, type Phase } from "./SpinStage";
 import { ScheduledCountdown, useScheduledTrigger } from "./Scheduled";
-import { Brand, CopyLink, EntriesTable, LiveStatus, StatusTag, Time } from "./bits";
+import { CopyLink, EntriesTable, LiveStatus, StatusTag, Time } from "./bits";
 
 type Load = { state: "loading" } | { state: "missing" } | { state: "private" } | { state: "ok"; draw: Draw };
 
-export function DrawView({ id }: { id: string }) {
-  const [load, setLoad] = useState<Load>({ state: "loading" });
+export function DrawView({ id, initial }: { id: string; initial?: Draw | null }) {
+  const [load, setLoad] = useState<Load>(initial ? { state: "ok", draw: initial } : { state: "loading" });
   const isHost = useIsHost(id);
   const offset = useServerOffset();
   const reduced = usePrefersReducedMotion();
@@ -255,32 +257,6 @@ function Verify({ draw, revealed }: { draw: Draw; revealed: boolean }) {
           Save this text to a file without a trailing newline and run <code>shasum -a 256 file</code>.
         </p>
       </details>
-    </div>
-  );
-}
-
-export function Shell({ children, right, theme }: { children: React.ReactNode; right?: React.ReactNode; theme?: Theme | null }) {
-  const t = resolveTheme(theme);
-  const vars = { "--accent": t.accent, "--accent-ink": inkOn(t.accent) } as React.CSSProperties;
-  return (
-    <div style={vars}>
-      <main className="shell">
-        <header className="topbar">
-          {t.logo ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={t.logo} alt="" className="host-logo" />
-          ) : (
-            <Brand />
-          )}
-          {right}
-        </header>
-        {children}
-        {t.logo && (
-          <footer className="powered">
-            Runs on <Brand />
-          </footer>
-        )}
-      </main>
     </div>
   );
 }

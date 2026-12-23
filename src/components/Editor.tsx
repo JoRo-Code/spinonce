@@ -10,8 +10,8 @@ import {
 } from "@/lib/draw";
 import { Wheel } from "./Wheel";
 import { Avatar } from "./bits";
-import { Shell } from "./DrawView";
-import { useNow } from "@/lib/hooks";
+import { Shell } from "./Shell";
+import { useNow } from "@/lib/ui-hooks";
 
 const EXAMPLE = "Oscar\nJonas\nJonas\nSophie";
 

@@ -33,7 +33,7 @@ export function ScheduledCountdown({ at, serverOffset }: { at: number; serverOff
     <>
       <span className="label">Spins automatically</span>
       <span className="readout-count num">{now === null ? "\u00a0" : left(at - now)}</span>
-      <span className="fine">{fmtTime(at)}</span>
+      <span className="fine">{now === null ? "\u00a0" : fmtTime(at)}</span>
     </>
   );
 }

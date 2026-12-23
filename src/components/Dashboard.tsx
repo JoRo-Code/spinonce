@@ -7,7 +7,7 @@ import { db, toDraw } from "@/lib/firebase";
 import { hostFetch, hostedDraws, rememberHost, type Hosted } from "@/lib/hostKeys";
 import type { Draw } from "@/lib/draw";
 import { StatusTag } from "./bits";
-import { Shell } from "./DrawView";
+import { Shell } from "./Shell";
 
 type Row = Hosted & { draw?: Draw | null };
 

@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { cert, getApps, initializeApp, applicationDefault, type App } from "firebase-admin/app";
 import { getFirestore, Timestamp } from "firebase-admin/firestore";
 import type { Draw } from "./draw";
@@ -17,8 +18,8 @@ export const adminDb = () => getFirestore(app());
 
 const ms = (v: unknown) => (v instanceof Timestamp ? v.toMillis() : null);
 
-/** Server-side read, used for page metadata and OG images. */
-export async function getDrawAdmin(id: string): Promise<Draw | null> {
+/** Server-side read, used for page metadata, first paint and OG images. Memoised per request. */
+export const getDrawAdmin = cache(async function getDrawAdmin(id: string): Promise<Draw | null> {
   if (!/^[A-Za-z0-9_-]{6,40}$/.test(id)) return null;
   try {
     const snap = await adminDb().collection("draws").doc(id).get();
@@ -34,4 +35,4 @@ export async function getDrawAdmin(id: string): Promise<Draw | null> {
     console.error("getDrawAdmin failed", e);
     return null;
   }
-}
+});

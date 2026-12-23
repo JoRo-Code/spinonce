@@ -24,5 +24,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function Page({ params }: Props) {
   const { slug } = await params;
-  return <DrawView id={slug} />;
+  // Render the wheel straight away; the browser then subscribes for live updates.
+  const draw = await getDrawAdmin(slug);
+  return <DrawView id={slug} initial={draw && draw.status !== "draft" ? draw : null} />;
 }
