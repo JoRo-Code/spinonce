@@ -1,0 +1,15 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "presence": {
+      "$drawId": {
+        ".read": "$drawId.matches(/^[A-Za-z0-9_-]{6,40}$/)",
+        "$connId": {
+          ".write": "$drawId.matches(/^[A-Za-z0-9_-]{6,40}$/) && $connId.matches(/^[A-Za-z0-9_-]{10,30}$/)",
+          ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,43 @@
+rules_version = '2';
+
+// Live Draw – the database enforces the one-way lifecycle for every client.
+//   DRAFT  : only the owner can create / edit / delete, and only draft fields.
+//   LOCKED : no client can change or delete anything. Locking happens on the
+//            server (it computes the slice order + SHA-256 hash).
+//   SPUN   : no client can change or delete anything. The spin result is
+//            written by the server with a CSPRNG, never by the browser.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /draws/{drawId} {
+      function signedIn() { return request.auth != null; }
+      function isOwner() { return signedIn() && resource.data.ownerId == request.auth.uid; }
+      function draftFields() { return ['ownerId', 'title', 'entries', 'status', 'createdAt', 'updatedAt']; }
+      function validDraft(d) {
+        return d.keys().hasOnly(draftFields())
+          && d.status == 'draft'
+          && d.title is string && d.title.size() <= 120
+          && d.entries is list && d.entries.size() <= 40
+          && d.updatedAt == request.time;
+      }
+
+      // Locked and finished draws are public. Drafts are visible to their owner only.
+      allow read: if resource.data.status != 'draft' || isOwner();
+
+      allow create: if signedIn()
+        && drawId.size() >= 6 && drawId.size() <= 40
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && validDraft(request.resource.data);
+
+      allow update: if isOwner()
+        && resource.data.status == 'draft'
+        && !('lockedAt' in resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'entries', 'updatedAt'])
+        && validDraft(request.resource.data);
+
+      allow delete: if isOwner()
+        && resource.data.status == 'draft'
+        && !('lockedAt' in resource.data);
+    }
+  }
+}
