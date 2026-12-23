@@ -39,5 +39,14 @@ service cloud.firestore {
         && resource.data.status == 'draft'
         && !('lockedAt' in resource.data);
     }
+
+    // API keys (hashes only) and rate-limit buckets: server-only. Hosts manage
+    // keys through /api/keys, which uses the Admin SDK and bypasses these rules.
+    match /apiKeys/{keyId} {
+      allow read, write: if false;
+    }
+    match /rateLimits/{bucketId} {
+      allow read, write: if false;
+    }
   }
 }

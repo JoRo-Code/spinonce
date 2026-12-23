@@ -96,6 +96,7 @@ export function Dashboard() {
           ))}
         </ul>
       )}
+      <p className="fine center pad"><Link href="/host/keys">Connect an AI assistant (API keys) →</Link></p>
     </Shell>
   );
 }

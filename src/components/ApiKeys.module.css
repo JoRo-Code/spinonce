@@ -1,0 +1,8 @@
+.keys { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.key { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 14px; background: rgba(0, 0, 0, 0.16); }
+.keyName { font-weight: 700; overflow-wrap: anywhere; }
+.code { display: block; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.82rem; color: var(--lime); background: rgba(0, 0, 0, 0.3); padding: 10px 12px; border-radius: 10px; white-space: pre-wrap; word-break: break-all; margin: 0 0 10px; }
+.secret { border: 1px dashed rgba(230, 245, 200, 0.5); }
+.form { display: flex; flex-wrap: wrap; gap: 10px; }
+.form > input { flex: 1 1 220px; }
+.h2 { font-family: var(--head); font-size: 1.1rem; margin: 0 0 10px; }
