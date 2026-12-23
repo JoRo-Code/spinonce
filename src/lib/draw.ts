@@ -6,7 +6,52 @@ export type Entry = {
   weight: number;
   /** Optional small picture for this outcome, as a data URL (downscaled in the browser). */
   image?: string | null;
+  /** Optional slice colour (#rrggbb); falls back to the palette. */
+  color?: string | null;
 };
+
+/** Per-draw look. Everything is optional; defaults are the ping-pong table. */
+export type Theme = {
+  /** Page background, must be dark enough for white text. */
+  bg?: string | null;
+  /** Pointer, buttons and highlights. */
+  accent?: string | null;
+  /** Host logo as a small data URL. */
+  logo?: string | null;
+};
+
+export const DEFAULT_THEME = { bg: "#00463c", accent: "#ff6f59" };
+
+export const BG_PRESETS = [
+  { name: "Table", value: "#00463c" },
+  { name: "Midnight", value: "#14163c" },
+  { name: "Ocean", value: "#0b3954" },
+  { name: "Plum", value: "#3b1d4a" },
+  { name: "Brick", value: "#5a1f1b" },
+  { name: "Charcoal", value: "#1e2124" },
+];
+export const ACCENT_PRESETS = ["#ff6f59", "#ffc857", "#e6f5c8", "#5bc0eb", "#ff9ecd", "#b8a1ff"];
+
+const HEX = /^#[0-9a-f]{6}$/i;
+export const isHex = (v: unknown): v is string => typeof v === "string" && HEX.test(v);
+
+/** Relative luminance (WCAG) of #rrggbb. */
+export function luminance(hex: string): number {
+  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const [r, g, b] = c.map((v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** White text needs at least 4.5:1 against the background. */
+export const darkEnough = (hex: string) => 1.05 / (luminance(hex) + 0.05) >= 4.5;
+
+export function resolveTheme(t?: Theme | null) {
+  return {
+    bg: isHex(t?.bg) && darkEnough(t.bg) ? t.bg : DEFAULT_THEME.bg,
+    accent: isHex(t?.accent) ? t.accent : DEFAULT_THEME.accent,
+    logo: typeof t?.logo === "string" && t.logo.startsWith("data:image/") ? t.logo : null,
+  };
+}
 export type DrawStatus = "draft" | "locked" | "spun";
 
 export type SpinResult = {
@@ -23,7 +68,6 @@ export type SpinResult = {
 
 export type Draw = {
   id: string;
-  ownerId: string;
   title: string;
   entries: Entry[];
   status: DrawStatus;
@@ -34,6 +78,7 @@ export type Draw = {
   hash?: string;
   spunAt?: number | null;
   result?: SpinResult;
+  theme?: Theme | null;
 };
 
 export const LIMITS = {
@@ -73,7 +118,12 @@ export function validateEntries(title: string, entries: Entry[]): string[] {
 }
 
 export function normalizeEntries(entries: Entry[]): Entry[] {
-  return entries.map((e) => ({ name: e.name.trim(), weight: e.weight, image: e.image ?? null }));
+  return entries.map((e) => ({
+    name: e.name.trim(),
+    weight: e.weight,
+    image: e.image ?? null,
+    color: isHex(e.color) ? e.color : null,
+  }));
 }
 
 export const IMAGE_MAX_CHARS = 20_000;
@@ -93,7 +143,10 @@ export function parseList(text: string, previous: Entry[] = []): Entry[] {
     const key = name.toLocaleLowerCase();
     const hit = out.get(key);
     if (hit) hit.weight++;
-    else out.set(key, { name, weight: 1, image: prev.get(key)?.image ?? null });
+    else {
+      const p = prev.get(key);
+      out.set(key, { name, weight: 1, image: p?.image ?? null, ...(p?.color ? { color: p.color } : {}) });
+    }
   }
   return [...out.values()];
 }
@@ -224,6 +277,12 @@ export function colorFor(i: number): string {
   if (i < PALETTE.length) return PALETTE[i];
   const hue = (i * 137.508) % 360; // golden angle keeps extra colours apart
   return `hsl(${hue.toFixed(0)} 70% ${i % 2 ? 62 : 72}%)`;
+}
+
+/** The colour an outcome is drawn with. */
+export function entryColor(entries: Entry[], i: number): string {
+  const c = entries[i]?.color;
+  return isHex(c) ? c : colorFor(i);
 }
 
 export function chances(entries: Entry[]): number[] {

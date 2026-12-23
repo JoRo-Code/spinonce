@@ -1,6 +1,6 @@
 "use client";
-import { memo, type Ref } from "react";
-import { colorFor, type Entry } from "@/lib/draw";
+import { memo, useMemo, type Ref } from "react";
+import { entryColor, type Entry } from "@/lib/draw";
 
 const R = 100;
 
@@ -9,10 +9,10 @@ function point(deg: number, r = R) {
   return `${(r * Math.sin(a)).toFixed(3)} ${(-r * Math.cos(a)).toFixed(3)}`;
 }
 
-const Slices = memo(function Slices({ slices, highlight }: { slices: number[]; highlight?: number }) {
+const Slices = memo(function Slices({ slices, colors, highlight }: { slices: number[]; colors: string[]; highlight?: number }) {
   const n = slices.length;
   if (n === 0) return <circle r={R} fill="rgba(230,245,200,0.08)" />;
-  if (n === 1) return <circle r={R} fill={colorFor(slices[0])} />;
+  if (n === 1) return <circle r={R} fill={colors[slices[0]]} />;
   const s = 360 / n;
   const thin = n > 120;
   return (
@@ -21,9 +21,9 @@ const Slices = memo(function Slices({ slices, highlight }: { slices: number[]; h
         <path
           key={i}
           d={`M0 0 L${point(i * s)} A${R} ${R} 0 0 1 ${point((i + 1) * s)} Z`}
-          fill={colorFor(entry)}
+          fill={colors[entry]}
           opacity={highlight === undefined || highlight === entry ? 1 : 0.35}
-          stroke="#00463c"
+          style={{ stroke: "var(--bg)" }}
           strokeOpacity={thin ? 0.25 : 0.45}
           strokeWidth={thin ? 0.15 : 0.4}
         />
@@ -46,7 +46,8 @@ type Props = {
   labelImage?: string | null;
 };
 
-export function Wheel({ slices, rotorRef, angle = 0, label, sublabel, highlight, labelColor, labelImage }: Props) {
+export function Wheel({ entries, slices, rotorRef, angle = 0, label, sublabel, highlight, labelColor, labelImage }: Props) {
+  const colors = useMemo(() => entries.map((_, i) => entryColor(entries, i)), [entries]);
   return (
     <div className="wheel">
       <svg viewBox="-112 -112 224 224" role="img" aria-label="Prize wheel">
@@ -56,13 +57,13 @@ export function Wheel({ slices, rotorRef, angle = 0, label, sublabel, highlight,
             <stop offset="1" stopColor="#000" stopOpacity="0.18" />
           </radialGradient>
         </defs>
-        <circle r={R + 8} fill="#00382f" />
+        <circle r={R + 8} style={{ fill: "var(--bg-deep)" }} />
         <g ref={rotorRef} style={{ transform: `rotate(${angle}deg)` }}>
-          <Slices slices={slices} highlight={highlight} />
+          <Slices slices={slices} colors={colors} highlight={highlight} />
         </g>
         <circle r={R} fill="url(#wheel-shade)" pointerEvents="none" />
         <circle r={R + 2} fill="none" stroke="#fff" strokeWidth={5} />
-        <circle r={31} fill="#00463c" stroke="#fff" strokeWidth={2.5} />
+        <circle r={31} style={{ fill: "var(--bg)" }} stroke="#fff" strokeWidth={2.5} />
       </svg>
       <div className="wheel-pointer" aria-hidden />
       <div className="wheel-label" aria-live="off">

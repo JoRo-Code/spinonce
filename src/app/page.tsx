@@ -13,10 +13,11 @@ const demo = [
 
 export default function Home() {
   return (
+    <div className="theme-root">
     <main className="shell">
       <header className="topbar">
         <Brand />
-        <Link href="/host" className="link">Sign in</Link>
+        <Link href="/host" className="link">Your draws</Link>
       </header>
       <section className="landing">
         <div className="landing-copy">
@@ -44,5 +45,6 @@ export default function Home() {
         </div>
       </section>
     </main>
+    </div>
   );
 }

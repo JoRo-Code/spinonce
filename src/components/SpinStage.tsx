@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { angleAt, colorFor, sliceUnderPointer, type Entry, type SpinResult } from "@/lib/draw";
+import { angleAt, entryColor, sliceUnderPointer, type Entry, type SpinResult } from "@/lib/draw";
 import { Wheel } from "./Wheel";
 
 export type Phase = "waiting" | "countdown" | "spinning" | "done";
@@ -107,7 +107,7 @@ export function SpinStage({ entries, slices, result, spunAt, serverOffset, reduc
       rotorRef={rotor}
       label={label}
       sublabel={sub}
-      labelColor={phase === "spinning" || phase === "done" ? colorFor(entryIdx ?? 0) : undefined}
+      labelColor={phase === "spinning" || phase === "done" ? entryColor(entries, entryIdx ?? 0) : undefined}
       highlight={phase === "done" ? result?.entryIndex : undefined}
       labelImage={phase === "spinning" || phase === "done" ? entries[entryIdx ?? -1]?.image : undefined}
     />

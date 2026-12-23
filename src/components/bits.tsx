@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { chances, colorFor, type DrawStatus, type Entry } from "@/lib/draw";
+import { chances, entryColor, type DrawStatus, type Entry } from "@/lib/draw";
 
 export function Brand() {
   return (
@@ -51,7 +51,7 @@ export function Legend({ entries, winner }: { entries: Entry[]; winner?: number 
         {entries.map((e, i) => (
           <li key={i} className={winner === i ? "legend-winner" : winner !== undefined ? "legend-dim" : ""}>
             <span className="legend-name">
-              <Avatar entry={e} index={i} />
+              <Avatar entry={e} color={entryColor(entries, i)} />
               {e.name || <em>Unnamed</em>}
             </span>
             <span className="num">{e.weight}</span>
@@ -90,8 +90,8 @@ export function Time({ ms }: { ms: number | null | undefined }) {
   return <time dateTime={new Date(ms).toISOString()}>{fmt(ms)}</time>;
 }
 
-export function Avatar({ entry, index, size = 28 }: { entry: Entry; index: number; size?: number }) {
-  const style = { width: size, height: size, borderColor: colorFor(index), background: colorFor(index) };
+export function Avatar({ entry, color, size = 28 }: { entry: Entry; color: string; size?: number }) {
+  const style = { width: size, height: size, borderColor: color, background: color };
   return entry.image ? (
     // eslint-disable-next-line @next/next/no-img-element
     <img className="avatar" src={entry.image} alt="" style={style} />

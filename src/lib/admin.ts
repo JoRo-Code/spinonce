@@ -1,6 +1,5 @@
 import "server-only";
 import { cert, getApps, initializeApp, applicationDefault, type App } from "firebase-admin/app";
-import { getAuth } from "firebase-admin/auth";
 import { getFirestore, Timestamp } from "firebase-admin/firestore";
 import type { Draw } from "./draw";
 
@@ -15,7 +14,6 @@ function app(): App {
 }
 
 export const adminDb = () => getFirestore(app());
-export const adminAuth = () => getAuth(app());
 
 const ms = (v: unknown) => (v instanceof Timestamp ? v.toMillis() : null);
 
@@ -27,23 +25,13 @@ export async function getDrawAdmin(id: string): Promise<Draw | null> {
     if (!snap.exists) return null;
     const d = snap.data()!;
     return {
-      id, ownerId: d.ownerId, title: d.title ?? "", entries: d.entries ?? [], status: d.status,
+      id, title: d.title ?? "", entries: d.entries ?? [], status: d.status,
       createdAt: ms(d.createdAt), updatedAt: ms(d.updatedAt), lockedAt: ms(d.lockedAt),
       slices: d.slices, hash: d.hash, spunAt: ms(d.spunAt), result: d.result,
+      theme: d.theme ?? null,
     };
   } catch (e) {
     console.error("getDrawAdmin failed", e);
-    return null;
-  }
-}
-
-/** Verifies the Firebase ID token in the Authorization header; returns the uid. */
-export async function requireUid(req: Request): Promise<string | null> {
-  const token = req.headers.get("authorization")?.match(/^Bearer (.+)$/)?.[1];
-  if (!token) return null;
-  try {
-    return (await adminAuth().verifyIdToken(token)).uid;
-  } catch {
     return null;
   }
 }

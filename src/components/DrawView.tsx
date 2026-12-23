@@ -2,9 +2,10 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { doc, onSnapshot } from "firebase/firestore";
-import { auth, db, toDraw } from "@/lib/firebase";
-import { usePrefersReducedMotion, usePresence, useServerOffset, useUser } from "@/lib/hooks";
-import { buildSlices, canonicalList, hashList, sliceUnderPointer, type Draw } from "@/lib/draw";
+import { db, toDraw } from "@/lib/firebase";
+import { useIsHost, usePrefersReducedMotion, usePresence, useServerOffset } from "@/lib/hooks";
+import { hostFetch } from "@/lib/hostKeys";
+import { buildSlices, canonicalList, entryColor, hashList, resolveTheme, sliceUnderPointer, type Draw, type Theme } from "@/lib/draw";
 import { SpinStage, type Phase } from "./SpinStage";
 import { Avatar, Brand, CopyLink, Legend, LivePill, StatusBadge, Time } from "./bits";
 
@@ -12,7 +13,7 @@ type Load = { state: "loading" } | { state: "missing" } | { state: "private" } |
 
 export function DrawView({ id }: { id: string }) {
   const [load, setLoad] = useState<Load>({ state: "loading" });
-  const { user } = useUser();
+  const isOwner = useIsHost(id);
   const offset = useServerOffset();
   const reduced = usePrefersReducedMotion();
   const [phase, setPhase] = useState<Phase>("waiting");
@@ -27,8 +28,7 @@ export function DrawView({ id }: { id: string }) {
         },
         (err) => setLoad(err.code === "permission-denied" ? { state: "private" } : { state: "missing" }),
       ),
-    // Re-subscribe when auth changes: an owner may read their own draft.
-    [id, user?.uid],
+    [id],
   );
 
   const draw = load.state === "ok" ? load.draw : null;
@@ -37,15 +37,23 @@ export function DrawView({ id }: { id: string }) {
   if (load.state === "loading") return <Shell><p className="muted center pad">Loading draw…</p></Shell>;
   if (load.state === "missing") return <Shell><Empty title="Draw not found" text="Check the link and try again." /></Shell>;
   if (load.state === "private" || !draw)
-    return <Shell><Empty title="Not public yet" text="The host hasn't locked this draw. The link will work once the list is locked." /></Shell>;
+    return (
+      <Shell>
+        <Empty title="Not public yet" text="The host hasn't locked this draw yet. This page will work once the list is locked." />
+        {isOwner && (
+          <p className="center">
+            <Link href={`/host/d/${id}`}>Continue editing your draft →</Link>
+          </p>
+        )}
+      </Shell>
+    );
 
-  const isOwner = user?.uid === draw.ownerId;
   const slices = draw.slices ?? buildSlices(draw.entries);
   const done = draw.status === "spun" && phase === "done";
   const live = draw.status !== "spun" || phase !== "done";
 
   return (
-    <Shell right={draw.status !== "draft" && <LivePill live={live} watching={watching} />}>
+    <Shell theme={draw.theme} right={draw.status !== "draft" && <LivePill live={live} watching={watching} />}>
       <section className="hero">
         <div className="hero-meta">
           <StatusBadge status={draw.status} />
@@ -53,12 +61,6 @@ export function DrawView({ id }: { id: string }) {
         </div>
         <h1>{draw.title || "Untitled draw"}</h1>
       </section>
-
-      {draw.status === "draft" && isOwner && (
-        <div className="notice">
-          This is a draft — only you can see it. <Link href={`/host/d/${draw.id}`}>Keep editing</Link>
-        </div>
-      )}
 
       <section className="stage">
         <SpinStage
@@ -76,7 +78,7 @@ export function DrawView({ id }: { id: string }) {
 
       {done && draw.result && (
         <section className="winner-card" aria-live="polite">
-          <Avatar entry={draw.entries[draw.result.entryIndex]} index={draw.result.entryIndex} size={72} />
+          <Avatar entry={draw.entries[draw.result.entryIndex]} color={entryColor(draw.entries, draw.result.entryIndex)} size={72} />
           <div>
             <div className="winner-kicker">Winner</div>
             <div className="winner-name">{draw.result.name}</div>
@@ -110,9 +112,7 @@ function StageCaption({ isOwner, id }: { isOwner: boolean; id: string }) {
     setStep("busy");
     setError(null);
     try {
-      const token = await auth.currentUser?.getIdToken();
-      const res = await fetch(`/api/draws/${id}/spin`, { method: "POST", headers: { authorization: `Bearer ${token}` } });
-      if (!res.ok) throw new Error((await res.json()).error ?? "Could not spin.");
+      await hostFetch(id, "/spin", { method: "POST" });
     } catch (e) {
       setError((e as Error).message);
       setStep("idle");
@@ -243,15 +243,29 @@ function Verify({ draw, revealed }: { draw: Draw; revealed: boolean }) {
   );
 }
 
-export function Shell({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) {
+export function Shell({ children, right, theme }: { children: React.ReactNode; right?: React.ReactNode; theme?: Theme | null }) {
+  const t = resolveTheme(theme);
+  const vars = { "--bg": t.bg, "--accent": t.accent } as React.CSSProperties;
   return (
-    <main className="shell">
-      <header className="topbar">
-        <Brand />
-        {right}
-      </header>
-      {children}
-    </main>
+    <div className="theme-root" style={vars}>
+      <main className="shell">
+        <header className="topbar">
+          {t.logo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={t.logo} alt="" className="host-logo" />
+          ) : (
+            <Brand />
+          )}
+          {right}
+        </header>
+        {children}
+        {t.logo && (
+          <footer className="powered">
+            <Brand />
+          </footer>
+        )}
+      </main>
+    </div>
   );
 }
 

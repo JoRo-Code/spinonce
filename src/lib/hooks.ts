@@ -1,14 +1,20 @@
 "use client";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { onAuthStateChanged, type User } from "firebase/auth";
-import { onDisconnect, onValue, push, ref, remove, serverTimestamp, set } from "firebase/database";
-import { auth, rtdb } from "./firebase";
+import { hostKeyFor } from "./hostKeys";
 
-export function useUser(): { user: User | null; ready: boolean } {
-  const [state, setState] = useState<{ user: User | null; ready: boolean }>({ user: null, ready: false });
-  useEffect(() => onAuthStateChanged(auth, (user) => setState({ user, ready: true })), []);
-  return state;
+/** Whether this browser holds the host key for a draw (read after mount; localStorage isn't on the server). */
+export function useIsHost(id: string): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      window.addEventListener("storage", cb);
+      return () => window.removeEventListener("storage", cb);
+    },
+    () => !!hostKeyFor(id),
+    () => false,
+  );
 }
+import { onDisconnect, onValue, push, ref, remove, serverTimestamp, set } from "firebase/database";
+import { rtdb } from "./firebase";
 
 /** Milliseconds to add to Date.now() to get Firebase server time. */
 export function useServerOffset(): number {

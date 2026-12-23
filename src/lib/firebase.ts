@@ -1,6 +1,5 @@
 "use client";
 import { getApp, getApps, initializeApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
 import { getFirestore, Timestamp, type DocumentSnapshot } from "firebase/firestore";
 import { getDatabase } from "firebase/database";
 import type { Draw } from "./draw";
@@ -14,7 +13,6 @@ const config = {
 };
 
 export const app = getApps().length ? getApp() : initializeApp(config);
-export const auth = getAuth(app);
 export const db = getFirestore(app);
 export const rtdb = getDatabase(app);
 
@@ -25,7 +23,6 @@ export function toDraw(snap: DocumentSnapshot): Draw | null {
   const d = snap.data();
   return {
     id: snap.id,
-    ownerId: d.ownerId,
     title: d.title ?? "",
     entries: d.entries ?? [],
     status: d.status,
@@ -37,5 +34,6 @@ export function toDraw(snap: DocumentSnapshot): Draw | null {
     hash: d.hash,
     spunAt: ms(d.spunAt),
     result: d.result,
+    theme: d.theme ?? null,
   };
 }

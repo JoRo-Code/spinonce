@@ -2,12 +2,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { deleteDoc, doc, getDoc, serverTimestamp, updateDoc } from "firebase/firestore";
-import { auth, db, toDraw } from "@/lib/firebase";
-import { useUser } from "@/lib/hooks";
 import { fileToThumb } from "@/lib/image";
+import { forgetHost, hostFetch, hostKeyFor, hostLink, rememberHost } from "@/lib/hostKeys";
 import {
-  LIMITS, buildSlices, chances, listFromEntries, parseList, sameNeighbours, validateEntries, type Entry,
+  ACCENT_PRESETS, BG_PRESETS, LIMITS, buildSlices, chances, darkEnough, entryColor, isHex, listFromEntries, parseList,
+  resolveTheme, sameNeighbours, validateEntries, type Draw, type Entry, type Theme,
 } from "@/lib/draw";
 import { Wheel } from "./Wheel";
 import { Avatar } from "./bits";
@@ -17,51 +16,59 @@ const EXAMPLE = "Oscar\nJonas\nJonas\nSophie";
 
 export function Editor({ id }: { id: string }) {
   const router = useRouter();
-  const { user, ready } = useUser();
   const [loaded, setLoaded] = useState(false);
   const [notFound, setNotFound] = useState(false);
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
   const [entries, setEntries] = useState<Entry[]>([]);
+  const [theme, setTheme] = useState<Theme>({});
+  const [noKey, setNoKey] = useState(false);
   const [saveState, setSaveState] = useState<"saved" | "saving" | "error">("saved");
   const [lockStep, setLockStep] = useState<"idle" | "confirm" | "busy">("idle");
   const [lockError, setLockError] = useState<string | null>(null);
   const dirty = useRef(false);
 
-  useEffect(() => {
-    if (ready && !user) router.replace(`/login?next=/host/d/${id}`);
-  }, [ready, user, id, router]);
-
   // Load once; after that this tab is the source of truth while editing.
   useEffect(() => {
-    if (!user) return;
-    getDoc(doc(db, "draws", id))
-      .then((snap) => {
-        const d = toDraw(snap);
-        if (!d) return setNotFound(true);
+    // A host link carries the key in the #fragment: keep it in this browser and tidy the URL.
+    const fromLink = new URLSearchParams(window.location.hash.slice(1)).get("key");
+    if (fromLink) {
+      rememberHost(id, fromLink);
+      history.replaceState(null, "", window.location.pathname);
+    }
+    if (!hostKeyFor(id)) {
+      Promise.resolve().then(() => setNoKey(true));
+      return;
+    }
+    hostFetch(id, "")
+      .then((d: Draw) => {
         if (d.status !== "draft") return router.replace(`/d/${id}`);
         setTitle(d.title);
         setEntries(d.entries);
+        setTheme(d.theme ?? {});
         setText(listFromEntries(d.entries));
         setLoaded(true);
       })
       .catch(() => setNotFound(true));
-  }, [user, id, router]);
+  }, [id, router]);
 
   // Autosave.
   useEffect(() => {
     if (!loaded || !dirty.current) return;
     setSaveState("saving");
     const t = setTimeout(() => {
-      updateDoc(doc(db, "draws", id), { title, entries, updatedAt: serverTimestamp() })
-        .then(() => setSaveState("saved"))
+      hostFetch(id, "", { method: "PATCH", body: JSON.stringify({ title, entries, theme }) })
+        .then(() => {
+          setSaveState("saved");
+          rememberHost(id, hostKeyFor(id)!, title);
+        })
         .catch((e) => {
           console.error(e);
           setSaveState("error");
         });
     }, 600);
     return () => clearTimeout(t);
-  }, [title, entries, loaded, id]);
+  }, [title, entries, theme, loaded, id]);
 
   const edit = {
     title(v: string) {
@@ -72,6 +79,10 @@ export function Editor({ id }: { id: string }) {
       dirty.current = true;
       setText(v);
       setEntries((prev) => parseList(v, prev));
+    },
+    theme(patch: Theme) {
+      dirty.current = true;
+      setTheme((t) => ({ ...t, ...patch }));
     },
     /** Change outcomes directly; the list is rewritten to match. */
     entries(next: Entry[]) {
@@ -91,10 +102,8 @@ export function Editor({ id }: { id: string }) {
     setLockError(null);
     try {
       // Make sure the server locks exactly what is on screen.
-      await updateDoc(doc(db, "draws", id), { title, entries, updatedAt: serverTimestamp() });
-      const token = await auth.currentUser?.getIdToken();
-      const res = await fetch(`/api/draws/${id}/lock`, { method: "POST", headers: { authorization: `Bearer ${token}` } });
-      if (!res.ok) throw new Error((await res.json()).error ?? "Could not lock.");
+      await hostFetch(id, "", { method: "PATCH", body: JSON.stringify({ title, entries, theme }) });
+      await hostFetch(id, "/lock", { method: "POST" });
       router.push(`/d/${id}`);
     } catch (e) {
       setLockError((e as Error).message);
@@ -102,11 +111,21 @@ export function Editor({ id }: { id: string }) {
     }
   };
 
+  if (noKey)
+    return (
+      <Shell>
+        <div className="empty">
+          <h1>No host access</h1>
+          <p className="muted">This browser doesn’t have the host link for this draw. Open the private host link you saved when you created it.</p>
+          <Link href={`/d/${id}`}>View the public page</Link>
+        </div>
+      </Shell>
+    );
   if (notFound) return <Shell><div className="empty"><h1>Draw not found</h1><Link href="/host">Back to your draws</Link></div></Shell>;
   if (!loaded) return <Shell><p className="muted center pad">Loading…</p></Shell>;
 
   return (
-    <Shell right={<span className={`save save-${saveState}`}>{saveState === "saving" ? "Saving…" : saveState === "error" ? "Not saved" : "Saved"}</span>}>
+    <Shell theme={theme} right={<span className={`save save-${saveState}`}>{saveState === "saving" ? "Saving…" : saveState === "error" ? "Not saved" : "Saved"}</span>}>
       <div className="crumbs">
         <Link href="/host">← Your draws</Link>
         <span className="badge badge-draft">Draft</span>
@@ -155,6 +174,7 @@ export function Editor({ id }: { id: string }) {
                   entry={e}
                   index={i}
                   chance={pct[i]}
+                  color={entryColor(entries, i)}
                   onChange={(next) => edit.entries(entries.map((x, j) => (j === i ? next : x)))}
                   onRemove={() => edit.entries(entries.filter((_, j) => j !== i))}
                 />
@@ -163,6 +183,10 @@ export function Editor({ id }: { id: string }) {
           )}
         </section>
       </div>
+
+      <LookPanel theme={theme} onChange={edit.theme} />
+
+      <HostLinkPanel id={id} />
 
       <section className="panel preview">
         <h2>Preview</h2>
@@ -216,10 +240,11 @@ export function Editor({ id }: { id: string }) {
 }
 
 function Outcome({
-  entry, index, chance, onChange, onRemove,
+  entry, chance, color, onChange, onRemove,
 }: {
   entry: Entry;
   index: number;
+  color: string;
   chance: number;
   onChange: (e: Entry) => void;
   onRemove: () => void;
@@ -237,7 +262,7 @@ function Outcome({
   return (
     <li className="outcome">
       <button className="avatar-btn" onClick={() => file.current?.click()} title="Add a picture">
-        <Avatar entry={entry} index={index} size={44} />
+        <Avatar entry={entry} color={color} size={44} />
         {!entry.image && <span className="avatar-plus">+</span>}
       </button>
       <input
@@ -269,6 +294,9 @@ function Outcome({
         />
         <div className="outcome-sub">
           {chance.toFixed(chance < 10 ? 1 : 0)}% chance
+          <label className="color-dot" title="Slice colour" style={{ background: color }}>
+            <input type="color" value={color.startsWith("#") ? color : "#ff6f59"} onChange={(ev) => onChange({ ...entry, color: ev.target.value })} />
+          </label>
           {entry.image && (
             <button className="link" onClick={() => onChange({ ...entry, image: null })}>
               remove picture
@@ -302,7 +330,8 @@ function DeleteDraft({ id }: { id: string }) {
       <button
         className="btn btn-danger"
         onClick={async () => {
-          await deleteDoc(doc(db, "draws", id));
+          await hostFetch(id, "", { method: "DELETE" });
+          forgetHost(id);
           router.replace("/host");
         }}
       >
@@ -312,5 +341,102 @@ function DeleteDraft({ id }: { id: string }) {
     </span>
   ) : (
     <button className="btn btn-ghost" onClick={() => setSure(true)}>Delete…</button>
+  );
+}
+
+function LookPanel({ theme, onChange }: { theme: Theme; onChange: (t: Theme) => void }) {
+  const t = resolveTheme(theme);
+  const [logoError, setLogoError] = useState<string | null>(null);
+  const [bgHint, setBgHint] = useState(false);
+  return (
+    <section className="panel">
+      <h2>Look &amp; feel</h2>
+      <div className="look">
+        <div>
+          <div className="look-label">Background</div>
+          <div className="swatches">
+            {BG_PRESETS.map((p) => (
+              <button key={p.value} className={`swatch-btn ${t.bg === p.value ? "on" : ""}`} style={{ background: p.value }} title={p.name} onClick={() => onChange({ bg: p.value })} />
+            ))}
+            <label className="swatch-btn swatch-custom" title="Custom colour">
+              <input
+                type="color"
+                value={t.bg}
+                onChange={(e) => {
+                  const ok = isHex(e.target.value) && darkEnough(e.target.value);
+                  setBgHint(!ok);
+                  if (ok) onChange({ bg: e.target.value });
+                }}
+              />
+            </label>
+          </div>
+          {bgHint && <p className="fine">Pick a darker colour so white text stays readable.</p>}
+        </div>
+        <div>
+          <div className="look-label">Accent (pointer &amp; buttons)</div>
+          <div className="swatches">
+            {ACCENT_PRESETS.map((c) => (
+              <button key={c} className={`swatch-btn ${t.accent === c ? "on" : ""}`} style={{ background: c }} onClick={() => onChange({ accent: c })} />
+            ))}
+            <label className="swatch-btn swatch-custom" title="Custom colour">
+              <input type="color" value={t.accent} onChange={(e) => onChange({ accent: e.target.value })} />
+            </label>
+          </div>
+        </div>
+        <div>
+          <div className="look-label">Your logo</div>
+          <div className="row">
+            {t.logo && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={t.logo} alt="" className="logo-preview" />
+            )}
+            <label className="btn btn-ghost">
+              {t.logo ? "Replace" : "Upload logo"}
+              <input
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = "";
+                  if (!f) return;
+                  setLogoError(null);
+                  try {
+                    onChange({ logo: await fileToThumb(f, { square: false }) });
+                  } catch (err) {
+                    setLogoError((err as Error).message);
+                  }
+                }}
+              />
+            </label>
+            {t.logo && <button className="link" onClick={() => onChange({ logo: null })}>Remove</button>}
+          </div>
+          {logoError && <p className="error">{logoError}</p>}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function HostLinkPanel({ id }: { id: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <section className="panel">
+      <h2>Your host link</h2>
+      <p className="fine">
+        There are no accounts. This private link is what lets you edit, lock and spin, so save it somewhere (it’s also
+        remembered in this browser). Don’t share it. Viewers get the public link once the list is locked.
+      </p>
+      <button
+        className="btn btn-ghost"
+        onClick={async () => {
+          await navigator.clipboard.writeText(hostLink(id, hostKeyFor(id)!));
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1800);
+        }}
+      >
+        {copied ? "Host link copied ✓" : "Copy private host link"}
+      </button>
+    </section>
   );
 }

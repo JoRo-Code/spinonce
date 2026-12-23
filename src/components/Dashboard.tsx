@@ -2,100 +2,92 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { signOut } from "firebase/auth";
-import { collection, doc, onSnapshot, query, serverTimestamp, setDoc, where } from "firebase/firestore";
-import { customAlphabet } from "nanoid";
-import { auth, db, toDraw } from "@/lib/firebase";
-import { useUser } from "@/lib/hooks";
+import { doc, getDoc } from "firebase/firestore";
+import { db, toDraw } from "@/lib/firebase";
+import { hostFetch, hostedDraws, rememberHost, type Hosted } from "@/lib/hostKeys";
 import type { Draw } from "@/lib/draw";
-import { StatusBadge, Time } from "./bits";
+import { StatusBadge } from "./bits";
 import { Shell } from "./DrawView";
 
-// No look-alike characters, so links survive being read aloud or retyped.
-const newId = customAlphabet("23456789abcdefghijkmnpqrstuvwxyz", 10);
+type Row = Hosted & { draw?: Draw | null };
 
+/** Draws hosted from this browser. Locked/finished ones are public reads; drafts need the host key. */
 export function Dashboard() {
   const router = useRouter();
-  const { user, ready } = useUser();
-  const [draws, setDraws] = useState<Draw[] | null>(null);
+  const [rows, setRows] = useState<Row[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (ready && !user) router.replace("/login?next=/host");
-  }, [ready, user, router]);
-
-  useEffect(() => {
-    if (!user) return;
-    return onSnapshot(query(collection(db, "draws"), where("ownerId", "==", user.uid)), (snap) =>
-      setDraws(
-        snap.docs
-          .map((d) => toDraw(d)!)
-          .sort((a, b) => (b.createdAt ?? Infinity) - (a.createdAt ?? Infinity)),
-      ),
-    );
-  }, [user]);
+    const list = hostedDraws();
+    Promise.all(
+      list.map(async (h): Promise<Row> => {
+        try {
+          const pub = toDraw(await getDoc(doc(db, "draws", h.id)));
+          if (pub) return { ...h, draw: pub };
+        } catch {
+          /* draft: not publicly readable */
+        }
+        try {
+          return { ...h, draw: (await hostFetch(h.id, "")) as Draw };
+        } catch {
+          return { ...h, draw: null };
+        }
+      }),
+    ).then(setRows);
+  }, []);
 
   const create = async () => {
-    if (!user) return;
     setBusy(true);
-    const id = newId();
-    await setDoc(doc(db, "draws", id), {
-      ownerId: user.uid,
-      title: "",
-      entries: [],
-      status: "draft",
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    router.push(`/host/d/${id}`);
+    setError(null);
+    try {
+      const res = await fetch("/api/draws", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error ?? "Could not create a draw.");
+      rememberHost(body.id, body.hostKey);
+      router.push(`/host/d/${body.id}`);
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
   };
 
   return (
-    <Shell
-      right={
-        user && (
-          <button className="link" onClick={() => signOut(auth)}>
-            Sign out
-          </button>
-        )
-      }
-    >
+    <Shell>
       <div className="dash-head">
         <h1>Your draws</h1>
-        <button className="btn btn-primary" onClick={create} disabled={!user || busy}>
-          New draw
+        <button className="btn btn-primary" onClick={create} disabled={busy}>
+          {busy ? "Creating…" : "New draw"}
         </button>
       </div>
-      {draws === null ? (
+      {error && <p className="error">{error}</p>}
+      {rows === null ? (
         <p className="muted">Loading…</p>
-      ) : draws.length === 0 ? (
+      ) : rows.length === 0 ? (
         <div className="empty">
-          <p className="muted">No draws yet. Create one, paste your list, lock it, spin it.</p>
+          <p className="muted">No draws in this browser yet. Create one, paste your list, lock it, spin it. No account needed.</p>
         </div>
       ) : (
         <ul className="draw-list">
-          {draws.map((d) => (
-            <li key={d.id}>
-              <Link href={d.status === "draft" ? `/host/d/${d.id}` : `/d/${d.id}`} className="draw-row">
+          {rows.map(({ id, draw, title }) => (
+            <li key={id}>
+              <Link href={!draw || draw.status === "draft" ? `/host/d/${id}` : `/d/${id}`} className="draw-row">
                 <div>
-                  <div className="draw-title">{d.title || "Untitled draw"}</div>
+                  <div className="draw-title">{draw?.title || title || "Untitled draw"}</div>
                   <div className="fine">
-                    {d.entries.length} outcomes ·{" "}
-                    {d.status === "spun" ? (
-                      <>Winner {d.result?.name}</>
-                    ) : (
-                      <>
-                        Created <Time ms={d.createdAt} />
-                      </>
-                    )}
+                    {draw ? `${draw.entries.length} outcomes` : "Not found"}
+                    {draw?.status === "spun" && ` · Winner ${draw.result?.name}`}
                   </div>
                 </div>
-                <StatusBadge status={d.status} />
+                {draw && <StatusBadge status={draw.status} />}
               </Link>
             </li>
           ))}
         </ul>
       )}
+      <p className="fine center" style={{ marginTop: 28 }}>
+        This list lives in this browser. To manage a draw elsewhere, open its private host link there.
+      </p>
     </Shell>
   );
 }
