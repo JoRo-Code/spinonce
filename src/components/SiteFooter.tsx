@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Brand } from "./bits";
 
 export const SOURCE_URL = "https://github.com/JoRo-Code/spinonce";
-export const CONTACT_URL = "https://github.com/JoRo-Code/spinonce/issues";
+export const CONTACT_EMAIL = "hello@spinonce.app";
+export const CONTACT_URL = `mailto:${CONTACT_EMAIL}`;
 
 /** Same footer on every page. With a host logo in the top bar, it credits SpinOnce instead. */
 export function SiteFooter({ poweredBy = false }: { poweredBy?: boolean }) {
@@ -15,7 +16,7 @@ export function SiteFooter({ poweredBy = false }: { poweredBy?: boolean }) {
       <nav className="footer-links" aria-label="Site">
         <Link href="/privacy">Privacy</Link>
         <a href={SOURCE_URL} target="_blank" rel="noreferrer">Source</a>
-        <a href={CONTACT_URL} target="_blank" rel="noreferrer">Contact</a>
+        <a href={CONTACT_URL}>Contact</a>
       </nav>
     </footer>
   );

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Brand } from "@/components/bits";
-import { CONTACT_URL, SiteFooter } from "@/components/SiteFooter";
+import { CONTACT_EMAIL, CONTACT_URL, SOURCE_URL, SiteFooter } from "@/components/SiteFooter";
 
 export const metadata: Metadata = {
   title: "Privacy",
@@ -21,6 +21,12 @@ export default function Privacy() {
       <article className="prose">
         <h1>Privacy</h1>
         <p className="muted">Short version: no accounts, no cookies, no tracking. A draw’s list is public to anyone with its link once it’s locked.</p>
+
+        <h2>Who runs SpinOnce</h2>
+        <p>
+          SpinOnce is run by Jonas Rosengren, Stockholm, Sweden. Contact: <a href={CONTACT_URL}>{CONTACT_EMAIL}</a>. Technical
+          questions are also welcome on <a href={SOURCE_URL}>GitHub</a>.
+        </p>
 
         <h2>Before you add names</h2>
         <p>
@@ -53,8 +59,8 @@ export default function Privacy() {
         <h2>Removing something</h2>
         <p>
           The host can delete a draft at any time. Locked draws can’t be changed from the site, because that’s what makes them
-          trustworthy. If you’re in a draw and want your name or picture removed, <a href={CONTACT_URL}>get in touch</a> with
-          the draw link and we’ll take it down.
+          trustworthy. If you’re in a draw and want your name or picture removed, email{" "}
+          <a href={CONTACT_URL}>{CONTACT_EMAIL}</a> with the draw link and we’ll take it down.
         </p>
       </article>
       <SiteFooter />
