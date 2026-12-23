@@ -34,19 +34,32 @@ async function drawable(src: string | null | undefined, box?: { width: number; h
       if (!res.ok) return null;
       buf = Buffer.from(await res.arrayBuffer());
     }
-    const img = sharp(buf).rotate();
-    const out = box
-      ? await img.resize(box.width, box.height, { fit: "cover" }).jpeg({ quality: 84 }).toBuffer()
-      : await img.png().toBuffer();
-    return `data:image/${box ? "jpeg" : "png"};base64,${out.toString("base64")}`;
+    if (!box) {
+      const out = await sharp(buf).rotate().png().toBuffer();
+      return `data:image/png;base64,${out.toString("base64")}`;
+    }
+    const upright = await sharp(buf).rotate().toBuffer();
+    const { width = 1, height = 1 } = await sharp(upright).metadata();
+    let out: Buffer;
+    if (width / height <= (box.width / box.height) * 1.5) {
+      // Portrait or square: fill the panel, keeping the most interesting part.
+      out = await sharp(upright).resize(box.width, box.height, { fit: "cover", position: "attention" }).jpeg({ quality: 84 }).toBuffer();
+    } else {
+      // Wide pictures (banners, often with text): show all of it, over a blurred fill of itself.
+      const bg = await sharp(upright).resize(box.width, box.height, { fit: "cover" }).blur(70).modulate({ brightness: 0.62, saturation: 1.1 }).toBuffer();
+      const fg = await sharp(upright).resize(box.width, box.height, { fit: "inside" }).toBuffer();
+      out = await sharp(bg).composite([{ input: fg, gravity: "center" }]).jpeg({ quality: 84 }).toBuffer();
+    }
+    return `data:image/jpeg;base64,${out.toString("base64")}`;
   } catch {
     return null;
   }
 }
 
-function people(draw: Draw) {
+function people(draw: Draw, room: number) {
   const names = [...draw.entries].sort((a, b) => b.weight - a.weight).map((e) => e.name);
-  const take = names.slice(0, 3).join(", ").length > 26 ? 2 : 3;
+  let take = Math.min(3, names.length);
+  while (take > 1 && names.slice(0, take).join(", ").length > room) take--;
   const shown = names.slice(0, take).join(", ");
   const more = names.length - take;
   const tickets = draw.entries.reduce((a, e) => a + e.weight, 0);
@@ -72,7 +85,8 @@ export async function drawCard(draw: Draw | null, { asLocked = false } = {}) {
       : draw.scheduledAt
         ? `Spins ${spinTimeLabel(draw.scheduledAt, draw.timeZone)}`
         : "Watch it spin live";
-  const who = visible && draw.entries.length ? people(draw) : "spinonce.app";
+  // Characters of names that fit next to the avatars without running into the picture.
+  const who = visible && draw.entries.length ? people(draw, draw.cover ? 18 : 24) : "spinonce.app";
   const cover = visible ? await drawable(draw.cover, { width: 1000, height: 1260 }) : null;
 
   const demo = [3, 4, 3, 2, 3].map((weight, i) => ({ name: `${i}`, weight }));
@@ -89,7 +103,7 @@ export async function drawCard(draw: Draw | null, { asLocked = false } = {}) {
   return new ImageResponse(
     (
       <div style={{ width: "100%", height: "100%", display: "flex", background: "#ffffff", fontFamily: "Inter Tight", color: "#151515", position: "relative" }}>
-        <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", padding: "60px 40px 56px 72px", width: cover ? 700 : 660, flexShrink: 0 }}>
+        <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", padding: "60px 44px 56px 72px", width: 700, flexShrink: 0, overflow: "hidden" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 30, fontWeight: 600, letterSpacing: -1 }}>
             {t.logo ? (
               <img src={t.logo} height={46} style={{ objectFit: "contain" }} alt="" />
@@ -132,7 +146,7 @@ export async function drawCard(draw: Draw | null, { asLocked = false } = {}) {
                 ))}
               </div>
             )}
-            <div style={{ display: "flex", fontSize: 25, fontWeight: 500, color: "#707070", whiteSpace: "nowrap" }}>{who}</div>
+            <div style={{ display: "flex", fontSize: 25, fontWeight: 500, color: "#707070", whiteSpace: "nowrap", overflow: "hidden", maxWidth: 400 }}>{who}</div>
           </div>
         </div>
 
