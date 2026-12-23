@@ -14,6 +14,7 @@ export function LinkPreview({ id, title, saved, stamp }: { id: string; title: st
   const [hasCover, setHasCover] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [link, setLink] = useState("");
 
   // Re-render the card shortly after each saved change.
   useEffect(() => {
@@ -41,6 +42,22 @@ export function LinkPreview({ id, title, saved, stamp }: { id: string; title: st
       .then((d) => setHasCover(!!d.cover))
       .catch(() => setHasCover(false));
   }, [id]);
+
+  const fromLink = async () => {
+    if (!link.trim()) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await hostFetchRaw(id, "/cover", { method: "PUT", body: JSON.stringify({ url: link.trim() }), headers: { "content-type": "application/json" } });
+      setLink("");
+      setHasCover(true);
+      setRev((r) => r + 1);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const upload = async (file: File) => {
     setBusy(true);
@@ -93,7 +110,7 @@ export function LinkPreview({ id, title, saved, stamp }: { id: string; title: st
       </div>
       <div className="row" style={{ marginTop: 12, gap: 10 }}>
         <label className={`btn btn-ghost btn-sm ${busy ? "disabled" : ""}`}>
-          {busy ? "Uploading…" : hasCover ? "Replace photo" : "Add a cover photo"}
+          {busy ? "Working…" : hasCover ? "Upload another photo" : "Upload a cover photo"}
           <input
             type="file"
             accept="image/jpeg,image/png,image/webp,image/heic"
@@ -110,8 +127,27 @@ export function LinkPreview({ id, title, saved, stamp }: { id: string; title: st
           <button className="link" onClick={remove}>Remove photo</button>
         )}
       </div>
+      <form
+        className="cover-link"
+        onSubmit={(e) => {
+          e.preventDefault();
+          fromLink();
+        }}
+      >
+        <input
+          className="input"
+          type="url"
+          inputMode="url"
+          placeholder="…or paste a link to a picture"
+          value={link}
+          onChange={(e) => setLink(e.target.value)}
+          disabled={busy}
+          aria-label="Link to a cover picture"
+        />
+        <button className="btn btn-ghost btn-sm" type="submit" disabled={busy || !link.trim()}>Use</button>
+      </form>
       <p className="fine" style={{ marginTop: 8 }}>
-        Optional. A photo of the prize or the event replaces the wheel on the right. It’s public once you lock the draw.
+        Optional. A photo of the prize or the event replaces the wheel on the right. We keep our own copy, so the card won’t change if the original does. It’s public once you lock the draw.
       </p>
       {error && <p className="error">{error}</p>}
     </div>

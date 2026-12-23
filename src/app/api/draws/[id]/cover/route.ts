@@ -1,8 +1,8 @@
 import { ActionError, actionErrorResponse, requireHost, setCover } from "@/lib/actions";
 import { hit } from "@/lib/limits";
-import { removeCoverFile, storeCoverFile } from "@/lib/cover";
+import { coverFromUrl, removeCoverFile, storeCoverFile } from "@/lib/cover";
 
-/** Upload a cover photo (raw image bytes in the body) for a draft. Host only. */
+/** Set a draft's cover photo: raw image bytes in the body, or JSON {"url": "https://…"} to copy one from a link. Host only. */
 export async function PUT(req: Request, ctx: RouteContext<"/api/draws/[id]/cover">) {
   const { id } = await ctx.params;
   try {
@@ -11,7 +11,10 @@ export async function PUT(req: Request, ctx: RouteContext<"/api/draws/[id]/cover
     const type = (req.headers.get("content-type") ?? "").split(";")[0].trim();
     let url: string;
     try {
-      url = await storeCoverFile(id, await req.arrayBuffer(), type);
+      url =
+        type === "application/json"
+          ? await coverFromUrl(id, String((await req.json().catch(() => ({})))?.url ?? ""))
+          : await storeCoverFile(id, await req.arrayBuffer(), type);
     } catch (e) {
       const status = (e as { status?: number }).status;
       if (status) throw new ActionError(status, (e as Error).message);

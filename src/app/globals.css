@@ -297,3 +297,5 @@ details summary:hover { color: var(--ink); }
 .share-meta strong { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .share-meta span { color: var(--muted); font-size: 0.8rem; }
 .btn.disabled { opacity: 0.6; pointer-events: none; }
+.cover-link { display: flex; gap: 8px; margin-top: 10px; }
+.cover-link .input { flex: 1; min-width: 0; height: 34px; font-size: 0.86rem; }
