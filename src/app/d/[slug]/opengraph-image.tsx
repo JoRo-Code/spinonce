@@ -1,38 +1,11 @@
 import { ImageResponse } from "next/og";
 import { getDrawAdmin } from "@/lib/admin";
-import { buildSlices, entryColor, resolveTheme, type Entry, type PaletteName } from "@/lib/draw";
+import { buildSlices, resolveTheme } from "@/lib/draw";
+import { markDataUrl, ogFonts, pointerDataUrl, wheelDataUrl } from "@/lib/og";
 
 export const alt = "Live draw on SpinOnce";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
-
-async function font(weight: number, text: string): Promise<ArrayBuffer | null> {
-  try {
-    // Without a browser user agent Google Fonts serves TrueType, which the image renderer can read.
-    const css = await (
-      await fetch(`https://fonts.googleapis.com/css2?family=Inter+Tight:wght@${weight}&text=${encodeURIComponent(text)}`)
-    ).text();
-    const url = css.match(/src: url\((.+?)\) format\('(opentype|truetype)'\)/)?.[1];
-    return url ? await (await fetch(url)).arrayBuffer() : null;
-  } catch {
-    return null;
-  }
-}
-
-function wheelSvg(slices: number[], entries: Entry[], palette: PaletteName) {
-  const n = slices.length;
-  const R = 100;
-  const p = (deg: number) => {
-    const a = (deg * Math.PI) / 180;
-    return `${(R * Math.sin(a)).toFixed(2)} ${(-R * Math.cos(a)).toFixed(2)}`;
-  };
-  const sep = n > 160 ? 0 : n > 60 ? 0.35 : 0.8;
-  const paths = slices
-    .map((e, i) => `<path d="M0 0 L${p((i * 360) / n)} A${R} ${R} 0 0 1 ${p(((i + 1) * 360) / n)} Z" fill="${entryColor(entries, e, palette)}" stroke="#fff" stroke-width="${sep}"/>`)
-    .join("");
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-102 -102 204 204"><g transform="rotate(-12)">${paths}</g><circle r="9" fill="#fff"/></svg>`;
-  return `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
-}
 
 export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -46,11 +19,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
   const t = resolveTheme(isPublic ? draw.theme : null);
   const meta = isPublic ? `${status} · ${draw.entries.length} outcomes` : status;
   const text = `${title}Live drawSpinOnce${meta}spinonce.app0123456789`;
-  const [semi, medium] = await Promise.all([font(600, text), font(500, text)]);
-  const fonts = [
-    ...(semi ? [{ name: "Inter Tight", data: semi, weight: 600 as const }] : []),
-    ...(medium ? [{ name: "Inter Tight", data: medium, weight: 500 as const }] : []),
-  ];
+  const fonts = await ogFonts(text);
   const live = isPublic && draw.status === "locked";
 
   return new ImageResponse(
@@ -61,7 +30,10 @@ export default async function Image({ params }: { params: Promise<{ slug: string
             {t.logo ? (
               <img src={t.logo} height={44} style={{ objectFit: "contain" }} alt="" />
             ) : (
-              "SpinOnce"
+              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                <img src={markDataUrl()} width={32} height={32} alt="" />
+                SpinOnce
+              </div>
             )}
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 26 }}>
@@ -76,11 +48,11 @@ export default async function Image({ params }: { params: Promise<{ slug: string
           <div style={{ display: "flex", fontSize: 28, fontWeight: 500, color: "#707070" }}>{meta}</div>
         </div>
         <div style={{ display: "flex", position: "absolute", right: -70, top: 65, width: 540, height: 540 }}>
-          <img src={wheelSvg(slices, entries, t.palette)} width={540} height={540} alt="" />
+          <img src={wheelDataUrl(slices, entries, t.palette)} width={540} height={540} alt="" />
         </div>
-        <div style={{ position: "absolute", right: 183, top: 44, width: 0, height: 0, borderLeft: "17px solid transparent", borderRight: "17px solid transparent", borderTop: `32px solid ${t.accent}` }} />
+        <img src={pointerDataUrl(t.accent)} width={34} height={40} alt="" style={{ position: "absolute", right: 183, top: 44 }} />
       </div>
     ),
-    { ...size, fonts: fonts.length ? fonts : undefined },
+    { ...size, fonts },
   );
 }
