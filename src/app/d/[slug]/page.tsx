@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getDrawAdmin } from "@/lib/admin";
 import { DrawView } from "@/components/DrawView";
+import { SITE_NAME } from "@/lib/site";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -9,7 +10,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const draw = await getDrawAdmin(slug);
   // Drafts are private: never leak their title.
   if (!draw || draw.status === "draft") return { title: "Live draw", robots: { index: false } };
-  const title = draw.title || "Live draw";
+  const title = draw.title || "Untitled draw";
+  const label = draw.status === "spun" ? "Winner drawn" : "Live draw";
   const description =
     draw.status === "spun"
       ? `The wheel has been spun. See the winner and the full audit log.`
@@ -17,8 +19,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title,
     description,
-    openGraph: { title: `${title} — Live draw`, description, url: `/d/${slug}` },
-    twitter: { card: "summary_large_image", title: `${title} — Live draw`, description },
+    openGraph: { siteName: SITE_NAME, type: "website", title: `${title} — ${label}`, description, url: `/d/${slug}` },
+    twitter: { card: "summary_large_image", title: `${title} — ${label}`, description },
+    alternates: { canonical: `/d/${slug}` },
   };
 }
 

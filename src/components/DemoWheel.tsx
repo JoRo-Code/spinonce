@@ -19,7 +19,7 @@ const PAUSE = 2600;
 /** Decorative only: spins on a loop in the browser. Real draws are decided on the server. */
 export function DemoWheel() {
   const rotor = useRef<HTMLDivElement>(null);
-  const [current, setCurrent] = useState(0);
+  const [current, setCurrent] = useState<number | null>(null);
   const [done, setDone] = useState(false);
   const reduced = usePrefersReducedMotion();
 
@@ -58,16 +58,27 @@ export function DemoWheel() {
     };
   }, [reduced]);
 
-  const i = SLICES[current];
+  const i = current === null ? null : SLICES[current];
   return (
     <>
-      <Wheel entries={ENTRIES} slices={SLICES} rotorRef={rotor} highlight={done ? i : undefined} />
-      <div className="readout">
-        <span className="label">{done ? "Winner" : "\u00a0"}</span>
-        <span className="readout-name">
-          <Avatar entry={ENTRIES[i]} color={entryColor(ENTRIES, i)} size={30} />
-          {ENTRIES[i].name}
-        </span>
+      <p className="sr-only">
+        Example wheel with five people: {ENTRIES.map((e) => `${e.name} (${e.weight} tickets)`).join(", ")}.
+      </p>
+      <div aria-hidden>
+        <Wheel entries={ENTRIES} slices={SLICES} rotorRef={rotor} highlight={done && i !== null ? i : undefined} />
+        <div className="readout">
+          <span className="label">{done ? "Winner" : "\u00a0"}</span>
+          <span className="readout-name">
+            {i !== null ? (
+              <>
+                <Avatar entry={ENTRIES[i]} color={entryColor(ENTRIES, i)} size={30} />
+                {ENTRIES[i].name}
+              </>
+            ) : (
+              "\u00a0"
+            )}
+          </span>
+        </div>
       </div>
     </>
   );

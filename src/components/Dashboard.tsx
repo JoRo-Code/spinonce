@@ -1,22 +1,19 @@
 "use client";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { doc, getDoc } from "firebase/firestore";
 import { db, toDraw } from "@/lib/firebase";
-import { hostFetch, hostedDraws, rememberHost, type Hosted } from "@/lib/hostKeys";
+import { hostFetch, hostedDraws, type Hosted } from "@/lib/hostKeys";
 import type { Draw } from "@/lib/draw";
 import { StatusTag } from "./bits";
 import { Shell } from "./Shell";
+import { useStartDraw } from "./StartDraw";
 
 type Row = Hosted & { draw?: Draw | null };
 
 /** Draws hosted from this browser. Locked/finished ones are public reads; drafts need the host key. */
 export function Dashboard() {
-  const router = useRouter();
   const [rows, setRows] = useState<Row[] | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const list = hostedDraws();
@@ -37,20 +34,7 @@ export function Dashboard() {
     ).then(setRows);
   }, []);
 
-  const create = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/draws", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
-      const body = await res.json();
-      if (!res.ok) throw new Error(body.error ?? "Could not create a draw.");
-      rememberHost(body.id, body.hostKey);
-      router.push(`/host/d/${body.id}`);
-    } catch (e) {
-      setError((e as Error).message);
-      setBusy(false);
-    }
-  };
+  const { start: create, busy, error } = useStartDraw();
 
   return (
     <Shell>

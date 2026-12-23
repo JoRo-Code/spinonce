@@ -155,26 +155,44 @@ export const IMAGE_MAX_CHARS = 20_000;
  * the first spelling and the order of first appearance. Pictures and other
  * per-outcome details are carried over from `previous` by name.
  */
+/**
+ * A line is a name, optionally followed by a ticket count: "Amalia, 13",
+ * "Amalia; 13", "Amalia<TAB>13" (pasted from a spreadsheet) or "Amalia x13".
+ */
+const COUNT = /^(.*?)\s*(?:[,;\t]|\s[x×*])\s*(\d{1,4})$/;
+
+export function parseLine(raw: string): { name: string; count: number } | null {
+  const line = raw.replace(/[ \u00a0]+/g, " ").trim();
+  if (!line) return null;
+  const m = line.match(COUNT);
+  if (m && m[1].trim()) return { name: m[1].trim(), count: parseInt(m[2], 10) };
+  return { name: line, count: 1 };
+}
+
 export function parseList(text: string, previous: Entry[] = []): Entry[] {
   const prev = new Map(previous.map((e) => [e.name.trim().toLocaleLowerCase(), e]));
   const out = new Map<string, Entry>();
   for (const raw of text.split(/\r?\n/)) {
-    const name = raw.trim().replace(/\s+/g, " ");
-    if (!name) continue;
+    const parsed = parseLine(raw);
+    if (!parsed || parsed.count < 1) continue;
+    const { name, count } = parsed;
     const key = name.toLocaleLowerCase();
     const hit = out.get(key);
-    if (hit) hit.weight++;
+    if (hit) hit.weight += count;
     else {
       const p = prev.get(key);
-      out.set(key, { name, weight: 1, image: p?.image ?? null, ...(p?.color ? { color: p.color } : {}) });
+      out.set(key, { name, weight: count, image: p?.image ?? null, ...(p?.color ? { color: p.color } : {}) });
     }
   }
   return [...out.values()];
 }
 
-/** The list view of a set of outcomes: each name repeated `weight` times. */
+/** The list view of a set of outcomes: one line each, "Name, 13" when there's more than one ticket. */
 export function listFromEntries(entries: Entry[]): string {
-  return entries.flatMap((e) => Array.from({ length: Math.max(0, e.weight) }, () => e.name)).join("\n");
+  return entries
+    .filter((e) => e.weight > 0)
+    .map((e) => (e.weight === 1 ? e.name : `${e.name}, ${e.weight}`))
+    .join("\n");
 }
 
 /**

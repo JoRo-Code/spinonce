@@ -25,7 +25,7 @@ export function Brand() {
 
 const STATUS: Record<DrawStatus, { label: string; dot: string }> = {
   draft: { label: "Draft", dot: "" },
-  locked: { label: "Locked", dot: "dot-locked" },
+  locked: { label: "Locked · not spun yet", dot: "dot-locked" },
   spun: { label: "Done", dot: "dot-done" },
 };
 

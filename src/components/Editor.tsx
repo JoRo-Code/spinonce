@@ -104,7 +104,6 @@ export function Editor({ id }: { id: string }) {
     scheduledAt !== null && now !== null && scheduledAt < now + 60_000 ? "Pick a spin time at least a minute from now." : null;
   const errors = [...validateEntries(title, entries), ...(scheduleError ? [scheduleError] : [])];
   const pct = chances(entries);
-  const lines = text.split("\n").filter((l) => l.trim()).length;
 
   const lock = async () => {
     setLockStep("busy");
@@ -179,7 +178,7 @@ export function Editor({ id }: { id: string }) {
           <div>
             <div className="block-head">
               <h2>List</h2>
-              <span className="fine">{lines} tickets</span>
+              <span className="fine">{slices.length} {slices.length === 1 ? "ticket" : "tickets"}</span>
             </div>
             <textarea
               className="input list-input"
@@ -190,7 +189,7 @@ export function Editor({ id }: { id: string }) {
               onChange={(e) => edit.text(e.target.value)}
               aria-label="One name per line"
             />
-            <p className="fine" style={{ marginTop: 8 }}>One name per line. Repeat a name to give it more chances.</p>
+            <p className="fine" style={{ marginTop: 8 }}>One name per line. Give more chances with “Amalia, 13”, or by repeating a name.</p>
           </div>
 
           {entries.length > 0 && (

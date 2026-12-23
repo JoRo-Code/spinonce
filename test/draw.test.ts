@@ -85,3 +85,19 @@ describe("parseList", () => {
     expect(parseList(listFromEntries(e), e)).toEqual(e);
   });
 });
+
+import { listFromEntries as lfe, parseList as pl } from "../src/lib/draw";
+describe("ticket counts in the list", () => {
+  it("reads 'Name, 13', tabs, semicolons and x13", () => {
+    const e = pl("Amalia, 13\nOscar\t4\nSara; 2\nLeo x3\nOscar");
+    expect(e.map((x) => [x.name, x.weight])).toEqual([["Amalia", 13], ["Oscar", 5], ["Sara", 2], ["Leo", 3]]);
+  });
+  it("keeps names with numbers and skips zero", () => {
+    expect(pl("Team 7\nBob, 0").map((x) => [x.name, x.weight])).toEqual([["Team 7", 1]]);
+  });
+  it("round-trips through the compact list", () => {
+    const e = pl("A, 3\nB");
+    expect(lfe(e)).toBe("A, 3\nB");
+    expect(pl(lfe(e))).toEqual(e);
+  });
+});

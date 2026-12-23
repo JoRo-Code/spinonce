@@ -18,7 +18,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
   const slices = isPublic && draw.slices?.length ? draw.slices : buildSlices(demo);
   const t = resolveTheme(isPublic ? draw.theme : null);
   const meta = isPublic ? `${status} · ${draw.entries.length} outcomes` : status;
-  const text = `${title}Live drawSpinOnce${meta}spinonce.app0123456789`;
+  const text = `${title}Live drawWinner drawnSpinOnce${meta}spinonce.app0123456789`;
   const fonts = await ogFonts(text);
   const live = isPublic && draw.status === "locked";
 
@@ -40,7 +40,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
             <div style={{ display: "flex" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 12, background: "#f5f5f5", padding: "10px 20px", borderRadius: 999, fontSize: 26, fontWeight: 500 }}>
                 <div style={{ width: 12, height: 12, borderRadius: 6, background: live ? "#e5484d" : "#1f9d6b" }} />
-                Live draw
+                {isPublic && draw.status === "spun" ? "Winner drawn" : "Live draw"}
               </div>
             </div>
             <div style={{ fontSize: title.length > 36 ? 60 : 76, fontWeight: 500, lineHeight: 1.02, letterSpacing: -3.4 }}>{title}</div>

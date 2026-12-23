@@ -89,6 +89,12 @@ export function DrawView({ id, initial }: { id: string; initial?: Draw | null })
             <StatusTag status={draw.status} spinning={draw.status === "spun" && !done} />
           )}
           <h1>{draw.title || "Untitled draw"}</h1>
+          {draw.hash && draw.lockedAt && (
+            <p className="proof-line">
+              List locked <Time ms={draw.lockedAt} /> · fingerprint{" "}
+              <a href="#record" className="hash-short">{draw.hash.slice(0, 10)}…</a>
+            </p>
+          )}
         </header>
 
         <section className="stage">
@@ -193,11 +199,15 @@ function Record({ draw, revealed }: { draw: Draw; revealed: boolean }) {
   const slices = draw.slices?.length ?? 0;
   const winnerAt = draw.spunAt && draw.result ? draw.spunAt + draw.result.leadMs + draw.result.spinMs : null;
   return (
-    <section className="section">
+    <section className="section" id="record">
       <div className="section-head">
         <h2>Record</h2>
         <span className="fine">Your local time</span>
       </div>
+      <p className="record-intro">
+        The list was locked and fingerprinted before the spin. The winner is picked once, on the server, with a
+        cryptographic random number. Nobody, including the host, can edit, respin or delete a locked draw.
+      </p>
       <div className="card">
         <ol className="record">
           <li>

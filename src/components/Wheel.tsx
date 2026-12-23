@@ -83,6 +83,7 @@ const Slices = memo(function Slices({
           ) : null,
         )}
       {fs > 0 &&
+        // Labels are drawn for the eye; screen readers get the entries table instead.
         slices.map((entry, i) => (
           <text
             key={`t${i}`}
@@ -95,6 +96,7 @@ const Slices = memo(function Slices({
             fontSize={fs}
             fontWeight={500}
             fill={inkOn(colors[entry])}
+            aria-hidden
             opacity={dim(entry)}
             style={{ fontFamily: "var(--body)", letterSpacing: "-0.01em" }}
           >

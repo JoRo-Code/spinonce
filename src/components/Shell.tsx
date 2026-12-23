@@ -1,6 +1,7 @@
 "use client";
 import { inkOn, resolveTheme, type Theme } from "@/lib/draw";
 import { Brand } from "./bits";
+import { SiteFooter } from "./SiteFooter";
 
 export function Shell({ children, right, theme }: { children: React.ReactNode; right?: React.ReactNode; theme?: Theme | null }) {
   const t = resolveTheme(theme);
@@ -18,11 +19,7 @@ export function Shell({ children, right, theme }: { children: React.ReactNode; r
           {right}
         </header>
         {children}
-        {t.logo && (
-          <footer className="powered">
-            Runs on <Brand />
-          </footer>
-        )}
+        <SiteFooter poweredBy={!!t.logo} />
       </main>
     </div>
   );
