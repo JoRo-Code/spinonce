@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { angleAt, entryColor, sliceUnderPointer, type Entry, type PaletteName, type SpinResult } from "@/lib/draw";
-import { Wheel } from "./Wheel";
+import { Wheel, flick } from "./Wheel";
+import { fanfare, tick as tickSound } from "@/lib/sound";
 import { Avatar } from "./bits";
 
 export type Phase = "waiting" | "countdown" | "spinning" | "done";
@@ -21,6 +22,8 @@ type Props = {
   idle?: React.ReactNode;
   /** Shown under the winner's name once the wheel has stopped. */
   after?: React.ReactNode;
+  /** Called once when the wheel comes to rest after being watched spinning (not on page load of a finished draw). */
+  onLanded?: () => void;
 };
 
 /**
@@ -28,14 +31,17 @@ type Props = {
  * function of (now − spunAt), so they all see the same frame. Late joiners
  * simply start mid-animation, or at the result once it's over.
  */
-export function SpinStage({ entries, slices, palette, result, spunAt, serverOffset, reducedMotion, onPhase, idle, after }: Props) {
+export function SpinStage({ entries, slices, palette, result, spunAt, serverOffset, reducedMotion, onPhase, idle, after, onLanded }: Props) {
   const rotor = useRef<SVGGElement>(null);
+  const pointer = useRef<HTMLDivElement>(null);
+  const onLandedRef = useRef(onLanded);
   const [phase, setPhase] = useState<Phase>("waiting");
   const [current, setCurrent] = useState<number | null>(null);
   const [countdown, setCountdown] = useState(0);
   const onPhaseRef = useRef(onPhase);
   useEffect(() => {
     onPhaseRef.current = onPhase;
+    onLandedRef.current = onLanded;
   });
 
   useEffect(() => {
@@ -62,9 +68,17 @@ export function SpinStage({ entries, slices, palette, result, spunAt, serverOffs
     let raf = 0;
     let lastSlice = -1;
     let lastPhase: Phase | null = null;
+    let watched = false;
     const tick = () => {
       const now = Date.now() + serverOffset;
-      if (reducedMotion || now >= end) return finish();
+      if (reducedMotion || now >= end) {
+        finish();
+        if (watched) {
+          fanfare();
+          onLandedRef.current?.();
+        }
+        return;
+      }
       let p: Phase;
       if (now < start) {
         p = "countdown";
@@ -75,7 +89,16 @@ export function SpinStage({ entries, slices, palette, result, spunAt, serverOffs
         const a = angleAt(now - start, result);
         setAngle(a);
         const idx = sliceUnderPointer(a, n);
-        if (idx !== lastSlice) setCurrent((lastSlice = idx));
+        if (idx !== lastSlice) {
+          if (lastSlice !== -1) {
+            // A slice edge just passed the pointer.
+            const speed = 1 - (now - start) / result.spinMs;
+            flick(pointer.current, 0.45 + 0.55 * Math.min(1, speed * 1.4));
+            tickSound();
+          }
+          setCurrent((lastSlice = idx));
+        }
+        watched = true;
       }
       if (p !== lastPhase) report((lastPhase = p));
       raf = requestAnimationFrame(tick);
@@ -94,7 +117,13 @@ export function SpinStage({ entries, slices, palette, result, spunAt, serverOffs
         slices={slices}
         palette={palette}
         rotorRef={rotor}
+        pointerRef={pointer}
         highlight={phase === "done" ? result?.entryIndex : undefined}
+        winner={
+          phase === "done" && result && entries[result.entryIndex]
+            ? { name: result.name, image: entries[result.entryIndex].image, color: entryColor(entries, result.entryIndex, palette) }
+            : null
+        }
       />
       <div className="readout" aria-live="polite">
         {phase === "waiting" && idle}

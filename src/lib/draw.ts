@@ -51,8 +51,12 @@ export function luminance(hex: string): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-/** Text colour that reads on top of `hex`. */
-export const inkOn = (hex: string) => (luminance(hex) > 0.4 ? "#151515" : "#ffffff");
+/** Text colour that reads on top of a colour (#rrggbb or hsl(… l%)). */
+export function inkOn(color: string): string {
+  if (isHex(color)) return luminance(color) > 0.36 ? "#151515" : "#ffffff";
+  const l = (color as string).match(/(\d+(?:\.\d+)?)%\)\s*$/);
+  return l && parseFloat(l[1]) > 58 ? "#151515" : "#ffffff";
+}
 
 export function resolveTheme(t?: Theme | null) {
   return {
@@ -262,14 +266,19 @@ export function rotationFor(index: number, sliceCount: number, f: number, turns:
   return turns * 360 + mod360(360 - (index + f) * s);
 }
 
-export function easeOutQuart(t: number) {
+/**
+ * Spin easing. Cubic rather than a steeper curve on purpose: the wheel keeps
+ * creeping past the last few slices instead of freezing two seconds early,
+ * which is where the suspense is.
+ */
+export function easeSpin(t: number) {
   const c = Math.min(1, Math.max(0, t));
-  return 1 - Math.pow(1 - c, 4);
+  return 1 - Math.pow(1 - c, 3);
 }
 
 /** Wheel angle at `elapsed` ms into the animation. */
 export function angleAt(elapsed: number, result: Pick<SpinResult, "rotation" | "spinMs">): number {
-  return result.rotation * easeOutQuart(elapsed / result.spinMs);
+  return result.rotation * easeSpin(elapsed / result.spinMs);
 }
 
 // ---- Presentation ---------------------------------------------------------

@@ -29,8 +29,8 @@ const STATUS: Record<DrawStatus, { label: string; dot: string }> = {
   spun: { label: "Done", dot: "dot-done" },
 };
 
-export function StatusTag({ status }: { status: DrawStatus }) {
-  const s = STATUS[status];
+export function StatusTag({ status, spinning }: { status: DrawStatus; spinning?: boolean }) {
+  const s = spinning ? { label: "Spinning", dot: "dot-live" } : STATUS[status];
   return (
     <span className="tag">
       <span className={`dot ${s.dot}`} aria-hidden />

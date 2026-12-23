@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { buildSlices, easeOutQuart, entryColor, rotationFor, sliceUnderPointer } from "@/lib/draw";
+import { buildSlices, easeSpin, entryColor, rotationFor, sliceUnderPointer } from "@/lib/draw";
 import { usePrefersReducedMotion } from "@/lib/ui-hooks";
 import { Wheel } from "./Wheel";
 import { Avatar } from "./bits";
@@ -39,7 +39,7 @@ export function DemoWheel() {
       const from = base;
       const tick = (now: number) => {
         const p = Math.min(1, (now - t0) / SPIN);
-        const a = from + (target - from) * easeOutQuart(p);
+        const a = from + (target - from) * easeSpin(p);
         if (rotor.current) rotor.current.style.transform = `rotate(${a}deg)`;
         setCurrent(sliceUnderPointer(a, n));
         if (p < 1) raf = requestAnimationFrame(tick);

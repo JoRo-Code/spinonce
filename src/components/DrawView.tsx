@@ -8,9 +8,11 @@ import { usePrefersReducedMotion } from "@/lib/ui-hooks";
 import { Shell } from "./Shell";
 import { hostFetch } from "@/lib/hostKeys";
 import {
-  buildSlices, canonicalList, hashList, resolveTheme, sliceUnderPointer, type Draw,
+  buildSlices, canonicalList, entryColor, hashList, resolveTheme, sliceUnderPointer, type Draw,
 } from "@/lib/draw";
 import { SpinStage, type Phase } from "./SpinStage";
+import { Confetti } from "./Confetti";
+import { SoundToggle } from "./SoundToggle";
 import { ScheduledCountdown, useScheduledTrigger } from "./Scheduled";
 import { CopyLink, EntriesTable, LiveStatus, StatusTag, Time } from "./bits";
 
@@ -22,6 +24,11 @@ export function DrawView({ id, initial }: { id: string; initial?: Draw | null })
   const offset = useServerOffset();
   const reduced = usePrefersReducedMotion();
   const [phase, setPhase] = useState<Phase>("waiting");
+  // Once a viewer has seen the result, it stays revealed (also during a replay).
+  const [revealedOnce, setRevealedOnce] = useState(false);
+  // Server time a replay was started at; the replay is the exact same animation, run again.
+  const [replayAt, setReplayAt] = useState<number | null>(null);
+  const [burst, setBurst] = useState(0);
 
   useEffect(
     () =>
@@ -56,14 +63,31 @@ export function DrawView({ id, initial }: { id: string; initial?: Draw | null })
 
   const theme = resolveTheme(draw.theme);
   const slices = draw.slices ?? buildSlices(draw.entries);
-  const done = draw.status === "spun" && phase === "done";
+  const done = draw.status === "spun" && (phase === "done" || revealedOnce);
   const live = !done;
+  const replaying = replayAt !== null && phase !== "done";
 
   return (
-    <Shell theme={draw.theme} right={<LiveStatus live={live} watching={watching} />}>
+    <Shell
+      theme={draw.theme}
+      right={
+        <span className="topbar-right">
+          {draw.status !== "spun" || phase !== "done" || replaying ? <SoundToggle /> : null}
+          <LiveStatus live={live} watching={watching} />
+        </span>
+      }
+    >
+      {!reduced && <Confetti fire={burst} colors={draw.entries.map((_, i) => entryColor(draw.entries, i, theme.palette))} />}
       <div className="narrow">
         <header className="draw-head">
-          <StatusTag status={draw.status} />
+          {replaying ? (
+            <span className="tag">
+              <span className="dot dot-live" aria-hidden />
+              Replay
+            </span>
+          ) : (
+            <StatusTag status={draw.status} spinning={draw.status === "spun" && !done} />
+          )}
           <h1>{draw.title || "Untitled draw"}</h1>
         </header>
 
@@ -73,10 +97,14 @@ export function DrawView({ id, initial }: { id: string; initial?: Draw | null })
             slices={slices}
             palette={theme.palette}
             result={draw.result}
-            spunAt={draw.spunAt}
+            spunAt={replayAt ?? draw.spunAt}
             serverOffset={offset}
             reducedMotion={reduced}
-            onPhase={setPhase}
+            onPhase={(p) => {
+              setPhase(p);
+              if (p === "done") setRevealedOnce(true);
+            }}
+            onLanded={() => setBurst((b) => b + 1)}
             after={
               <p className="fine">
                 Drawn <Time ms={draw.spunAt && draw.result ? draw.spunAt + draw.result.leadMs : draw.spunAt} />
@@ -96,6 +124,18 @@ export function DrawView({ id, initial }: { id: string; initial?: Draw | null })
         </section>
 
         <div className="row" style={{ justifyContent: "center", marginTop: 24 }}>
+          {draw.status === "spun" && draw.result && phase === "done" && (
+            <button
+              className="btn btn-ghost"
+              onClick={() => {
+                // Start in 1.5 s, with the same short countdown viewers saw live.
+                setReplayAt(Date.now() + offset + 1500 - draw.result!.leadMs);
+                window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
+              }}
+            >
+              Watch replay
+            </button>
+          )}
           <CopyLink label="Copy link to this draw" />
         </div>
 
