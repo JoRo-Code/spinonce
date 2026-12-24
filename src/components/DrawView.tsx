@@ -85,6 +85,12 @@ export function DrawView({ id, initial, preview }: { id: string; initial?: Draw 
       }
     >
       {!reduced && <Confetti fire={burst} colors={draw.entries.map((_, i) => entryColor(draw.entries, i, theme.palette))} />}
+      {draw.cover && (
+        // The host's cover photo, softly behind the top of the page.
+        <div className="draw-backdrop" aria-hidden>
+          <div className="draw-backdrop-img" style={{ backgroundImage: `url("${draw.cover}")` }} />
+        </div>
+      )}
       <div className="narrow">
         <header className="draw-head">
           {replaying ? (

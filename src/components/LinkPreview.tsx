@@ -147,7 +147,7 @@ export function LinkPreview({ id, title, saved, stamp }: { id: string; title: st
         <button className="btn btn-ghost btn-sm" type="submit" disabled={busy || !link.trim()}>Use</button>
       </form>
       <p className="fine" style={{ marginTop: 8 }}>
-        Optional. A photo of the prize or the event replaces the wheel on the right. We keep our own copy, so the card won’t change if the original does. It’s public once you lock the draw.
+        Optional. A photo of the prize or the event. It replaces the wheel in the link preview, and sits softly behind the wheel on the draw page. We keep our own copy, so it won’t change if the original does. It’s public once you lock the draw.
       </p>
       {error && <p className="error">{error}</p>}
     </div>

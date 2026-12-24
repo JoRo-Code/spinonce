@@ -324,3 +324,12 @@ details summary:hover { color: var(--ink); }
 .play-head { display: flex; justify-content: space-between; align-items: baseline; }
 
 .preview-bar { position: sticky; top: 0; z-index: 40; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: center; padding: 10px 16px; background: #fff7d6; border-bottom: 1px solid #f0e2a6; font-size: 0.88rem; color: #4a3f12; text-align: center; }
+
+/* Cover photo behind the top of a draw page: blurred, light, fading to white. */
+.draw-backdrop { position: absolute; left: 0; right: 0; top: 0; height: min(980px, 120vh); z-index: -1; overflow: hidden; pointer-events: none; }
+.draw-backdrop-img {
+  position: absolute; inset: -60px; background-size: cover; background-position: center;
+  filter: blur(26px) saturate(1.7) brightness(1.15); opacity: 0.85; transform: translateZ(0);
+}
+.draw-backdrop::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.35) 40%, rgba(255, 255, 255, 0.8) 75%, #fff 100%); }
+body { position: relative; isolation: isolate; }
