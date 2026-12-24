@@ -8,6 +8,22 @@ import { SoundToggle } from "./SoundToggle";
 
 const TEST_LEAD_MS = 600;
 
+/** A practice result, picked in the browser. Never used for a real draw. */
+export function practiceResult(entries: Entry[], slices: number[]): SpinResult {
+  const sliceIndex = Math.floor(Math.random() * slices.length);
+  const entryIndex = slices[sliceIndex];
+  const f = 0.12 + Math.random() * 0.76;
+  const turns = MIN_TURNS + Math.floor(Math.random() * 3);
+  return {
+    sliceIndex,
+    entryIndex,
+    name: entries[entryIndex].name,
+    rotation: rotationFor(sliceIndex, slices.length, f, turns),
+    spinMs: SPIN_MS,
+    leadMs: TEST_LEAD_MS,
+  };
+}
+
 /**
  * The editor's wheel, with a practice spin. It runs only in this browser,
  * uses Math.random and saves nothing: the real draw is still spun once, on the server.
@@ -32,22 +48,7 @@ export function TestSpin({
 
   const spin = () => {
     if (slices.length < 1) return;
-    const sliceIndex = Math.floor(Math.random() * slices.length);
-    const entryIndex = slices[sliceIndex];
-    const f = 0.12 + Math.random() * 0.76;
-    const turns = MIN_TURNS + Math.floor(Math.random() * 3);
-    setTest({
-      key: listKey,
-      spunAt: Date.now(),
-      result: {
-        sliceIndex,
-        entryIndex,
-        name: entries[entryIndex].name,
-        rotation: rotationFor(sliceIndex, slices.length, f, turns),
-        spinMs: SPIN_MS,
-        leadMs: TEST_LEAD_MS,
-      },
-    });
+    setTest({ key: listKey, spunAt: Date.now(), result: practiceResult(entries, slices) });
   };
 
   const canSpin = entries.length >= 2 && !spinning;

@@ -106,6 +106,20 @@ export function Editor({ id }: { id: string }) {
   const errors = [...validateEntries(title, entries), ...(scheduleError ? [scheduleError] : [])];
   const pct = chances(entries);
 
+  const [previewing, setPreviewing] = useState(false);
+  // Save first, so the preview never misses the last edit.
+  const openPreview = async () => {
+    setPreviewing(true);
+    try {
+      dirty.current = false;
+      await hostFetch(id, "", { method: "PATCH", body: JSON.stringify({ title, entries, theme, scheduledAt, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }) });
+      router.push(`/host/d/${id}/preview`);
+    } catch (e) {
+      setLockError((e as Error).message);
+      setPreviewing(false);
+    }
+  };
+
   const lock = async () => {
     setLockStep("busy");
     setLockError(null);
@@ -230,9 +244,14 @@ export function Editor({ id }: { id: string }) {
             )}
             {lockStep === "idle" && (
               <>
-                <button className="btn btn-primary btn-lg" disabled={errors.length > 0} onClick={() => setLockStep("confirm")}>
-                  Lock list and get link
-                </button>
+                <div className="row" style={{ gap: 10 }}>
+                  <button className="btn btn-primary btn-lg" disabled={errors.length > 0} onClick={() => setLockStep("confirm")}>
+                    Lock list and get link
+                  </button>
+                  <button className="btn btn-ghost btn-lg" onClick={openPreview} disabled={previewing}>
+                    {previewing ? "Saving…" : "Preview page"}
+                  </button>
+                </div>
                 <p className="fine">
                   {scheduledAt
                     ? "Locking freezes the list and the spin time for good. Then the public link opens, and the wheel spins by itself at that time."

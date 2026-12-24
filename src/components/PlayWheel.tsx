@@ -74,7 +74,7 @@ function Playground({ onClose }: { onClose: () => void }) {
         {problem && entries.length > 0 && <p className="error">{problem}</p>}
         <div className="play-cta">
           <button className="btn btn-primary" disabled={busy || !!problem} onClick={() => start({ entries })}>
-            {busy ? "Creating…" : "Make it official →"}
+            {busy ? "Creating…" : "Make it official"}
           </button>
           <p className="fine">Lock this list, share the link, and spin once while everyone watches.</p>
           {error && <p className="error">{error}</p>}

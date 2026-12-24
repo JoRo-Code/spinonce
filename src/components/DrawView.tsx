@@ -8,9 +8,10 @@ import { usePrefersReducedMotion } from "@/lib/ui-hooks";
 import { Shell } from "./Shell";
 import { hostFetch } from "@/lib/hostKeys";
 import {
-  buildSlices, canonicalList, entryColor, hashList, resolveTheme, sliceUnderPointer, type Draw,
+  buildSlices, canonicalList, entryColor, hashList, resolveTheme, sliceUnderPointer, type Draw, type SpinResult,
 } from "@/lib/draw";
 import { SpinStage, type Phase } from "./SpinStage";
+import { practiceResult } from "./TestSpin";
 import { Confetti } from "./Confetti";
 import { SoundToggle } from "./SoundToggle";
 import { ScheduledCountdown, useScheduledTrigger } from "./Scheduled";
@@ -18,8 +19,15 @@ import { CopyLink, EntriesTable, LiveStatus, StatusTag, Time } from "./bits";
 
 type Load = { state: "loading" } | { state: "missing" } | { state: "private" } | { state: "ok"; draw: Draw };
 
-export function DrawView({ id, initial }: { id: string; initial?: Draw | null }) {
-  const [load, setLoad] = useState<Load>(initial ? { state: "ok", draw: initial } : { state: "loading" });
+/**
+ * The public draw page. With `preview`, it shows a draft exactly as viewers will
+ * see it once locked: no live sync, no presence, nothing triggered on the server,
+ * and spins are local practice spins.
+ */
+export function DrawView({ id, initial, preview }: { id: string; initial?: Draw | null; preview?: Draw }) {
+  const [loaded, setLoad] = useState<Load>(initial ? { state: "ok", draw: initial } : { state: "loading" });
+  const load: Load = preview ? { state: "ok", draw: preview } : loaded;
+  const [practice, setPractice] = useState<{ result: SpinResult; spunAt: number } | null>(null);
   const isHost = useIsHost(id);
   const offset = useServerOffset();
   const reduced = usePrefersReducedMotion();
@@ -30,22 +38,21 @@ export function DrawView({ id, initial }: { id: string; initial?: Draw | null })
   const [replayAt, setReplayAt] = useState<number | null>(null);
   const [burst, setBurst] = useState(0);
 
-  useEffect(
-    () =>
-      onSnapshot(
+  useEffect(() => {
+    if (preview) return;
+    return onSnapshot(
         doc(db, "draws", id),
         (snap) => {
           const d = toDraw(snap);
           setLoad(d ? { state: "ok", draw: d } : { state: "missing" });
         },
-        (err) => setLoad(err.code === "permission-denied" ? { state: "private" } : { state: "missing" }),
-      ),
-    [id],
-  );
+      (err) => setLoad(err.code === "permission-denied" ? { state: "private" } : { state: "missing" }),
+    );
+  }, [id, preview]);
 
   const draw = load.state === "ok" ? load.draw : null;
-  const watching = usePresence(id, !!draw && draw.status !== "draft");
-  useScheduledTrigger(id, draw?.scheduledAt, draw?.status === "locked", offset);
+  const watching = usePresence(id, !preview && !!draw && draw.status !== "draft");
+  useScheduledTrigger(id, draw?.scheduledAt, !preview && draw?.status === "locked", offset);
 
   if (load.state === "loading") return <Shell><p className="muted center pad">Loading…</p></Shell>;
   if (load.state === "missing") return <Shell><Empty title="Draw not found" text="Check the link and try again." /></Shell>;
@@ -102,8 +109,9 @@ export function DrawView({ id, initial }: { id: string; initial?: Draw | null })
             entries={draw.entries}
             slices={slices}
             palette={theme.palette}
-            result={draw.result}
-            spunAt={replayAt ?? draw.spunAt}
+            key={practice ? practice.spunAt : "live"}
+            result={preview ? practice?.result : draw.result}
+            spunAt={preview ? practice?.spunAt : (replayAt ?? draw.spunAt)}
             serverOffset={offset}
             reducedMotion={reduced}
             onPhase={(p) => {
@@ -112,11 +120,34 @@ export function DrawView({ id, initial }: { id: string; initial?: Draw | null })
             }}
             onLanded={() => setBurst((b) => b + 1)}
             after={
+              preview ? (
+                <div className="stack center" style={{ gap: 10, alignItems: "center" }}>
+                  <p className="fine">Practice spin. In the real draw the server picks the winner.</p>
+                  <button className="btn btn-ghost btn-sm" onClick={() => setPractice(null)}>Reset</button>
+                </div>
+              ) : (
               <p className="fine">
                 Drawn <Time ms={draw.spunAt && draw.result ? draw.spunAt + draw.result.leadMs : draw.spunAt} />
               </p>
+              )
             }
             idle={
+              preview ? (
+                <div className="stack center" style={{ gap: 14, alignItems: "center" }}>
+                  {draw.scheduledAt ? (
+                    <ScheduledCountdown at={draw.scheduledAt} serverOffset={offset} />
+                  ) : (
+                    <p className="muted">Waiting for the host to spin.</p>
+                  )}
+                  <button
+                    className="btn btn-ghost btn-sm"
+                    disabled={slices.length < 2}
+                    onClick={() => setPractice({ result: practiceResult(draw.entries, slices), spunAt: Date.now() + offset })}
+                  >
+                    Practice spin
+                  </button>
+                </div>
+              ) :
               draw.status === "locked" &&
               (draw.scheduledAt ? (
                 <ScheduledCountdown at={draw.scheduledAt} serverOffset={offset} />
@@ -142,7 +173,7 @@ export function DrawView({ id, initial }: { id: string; initial?: Draw | null })
               Watch replay
             </button>
           )}
-          <CopyLink label="Copy link to this draw" />
+          {!preview && <CopyLink label="Copy link to this draw" />}
         </div>
 
         <section className="section">
