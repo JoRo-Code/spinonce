@@ -328,3 +328,19 @@ export function chances(entries: Entry[]): number[] {
   const total = entries.reduce((a, e) => a + e.weight, 0) || 1;
   return entries.map((e) => (e.weight / total) * 100);
 }
+
+/** "A", "A and B", "A, B and 3 others" */
+function namesLine(names: string[]): string {
+  if (names.length <= 2) return names.join(" and ");
+  if (names.length === 3) return `${names[0]}, ${names[1]} and ${names[2]}`;
+  return `${names[0]}, ${names[1]} and ${names.length - 2} others`;
+}
+
+/** The text under a shared link: written to be read by people, not parsed by machines. */
+export function shareDescription(rawTitle: string, names: string[], winner: string | null, spinTime: string | null): string {
+  const title = /^the\s/i.test(rawTitle) ? rawTitle : `the ${rawTitle}`;
+  if (winner) return `${winner} won ${title}! The wheel was spun once, live, while everyone watched. See the replay and the full list.`;
+  const who = names.length ? `${namesLine(names)} ${names.length === 1 ? "is" : "are"} in the running. ` : "";
+  const when = spinTime ? `The wheel spins live on ${spinTime.replace(/, (\d)/, " at $1")}` : "The wheel spins live";
+  return `Who wins ${title}? ${who}${when}, and it can only be spun once.`;
+}
