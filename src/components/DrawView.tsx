@@ -13,6 +13,7 @@ import {
 import { SpinStage, type Phase } from "./SpinStage";
 import { practiceResult } from "./TestSpin";
 import { Confetti } from "./Confetti";
+import { ConfettiRain } from "./ConfettiRain";
 import { SoundToggle } from "./SoundToggle";
 import { ScheduledCountdown, useScheduledTrigger } from "./Scheduled";
 import { CopyLink, EntriesTable, LiveStatus, StatusTag, Time } from "./bits";
@@ -90,6 +91,10 @@ export function DrawView({ id, initial, preview }: { id: string; initial?: Draw 
         <div className="draw-backdrop" aria-hidden>
           <div className="draw-backdrop-img" style={{ backgroundImage: `url("${draw.cover}")` }} />
         </div>
+      )}
+      {/* After the backdrop, so it paints on top of it. */}
+      {!reduced && phase === "done" && !replaying && (preview ? !!practice : !!draw.result) && (
+        <ConfettiRain colors={draw.entries.map((_, i) => entryColor(draw.entries, i, theme.palette))} />
       )}
       <div className="narrow">
         <header className="draw-head">
