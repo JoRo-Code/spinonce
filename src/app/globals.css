@@ -353,3 +353,8 @@ body { position: relative; isolation: isolate; }
 }
 .btn .spinner { gap: 0; margin-right: 8px; color: inherit; }
 .btn .spinner-pointer { display: none; }
+
+/* Over a cover photo, small grey text gets lost: give it the same white pill as the status tag. */
+.on-photo .proof-line { display: inline-flex; align-items: center; gap: 4px; margin-top: 14px; padding: 6px 14px; border-radius: 999px; background: rgba(255, 255, 255, 0.92); color: var(--ink); }
+.on-photo .live-status { height: 30px; padding: 0 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.92); color: var(--ink); }
+.on-photo .tag { background: rgba(255, 255, 255, 0.92); }

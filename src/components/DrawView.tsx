@@ -80,7 +80,7 @@ export function DrawView({ id, initial, preview }: { id: string; initial?: Draw 
     <Shell
       theme={draw.theme}
       right={
-        <span className="topbar-right">
+        <span className={`topbar-right ${draw.cover ? "on-photo" : ""}`}>
           {draw.status !== "spun" || phase !== "done" || replaying ? <SoundToggle /> : null}
           <LiveStatus live={live} watching={watching} />
         </span>
@@ -97,7 +97,7 @@ export function DrawView({ id, initial, preview }: { id: string; initial?: Draw 
       {!reduced && phase === "done" && !replaying && (preview ? !!practice : !!draw.result) && (
         <ConfettiRain colors={draw.entries.map((_, i) => entryColor(draw.entries, i, theme.palette))} />
       )}
-      <div className="narrow">
+      <div className={`narrow ${draw.cover ? "on-photo" : ""}`}>
         <header className="draw-head">
           {replaying ? (
             <span className="tag">
