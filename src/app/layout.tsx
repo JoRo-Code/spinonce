@@ -9,7 +9,7 @@ const interTight = Inter_Tight({ subsets: ["latin"], weight: ["600", "700", "800
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: `${SITE_NAME} — live, transparent prize draws`, template: `%s · ${SITE_NAME}` },
-  description: "Lock the list, spin the wheel once, live for everyone. A fair, verifiable prize draw.",
+  description: "Paste a list, lock it, and spin the wheel once, live for everyone with the link. A fair, verifiable prize draw that can’t be redone.",
   openGraph: { siteName: SITE_NAME, type: "website" },
 };
 
