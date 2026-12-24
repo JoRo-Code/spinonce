@@ -4,6 +4,7 @@ import { DemoWheel } from "./DemoWheel";
 import { buildSlices, LIMITS, parseList, validateEntries } from "@/lib/draw";
 import { TestSpin } from "./TestSpin";
 import { useStartDraw } from "./StartDraw";
+import { Spinner } from "./Spinner";
 
 const KEY = "spinonce:play";
 const EXAMPLE = "Amalia, 3\nBenjamin, 2\nMaria, 2\nLiam\nAlex";
@@ -74,7 +75,7 @@ function Playground({ onClose }: { onClose: () => void }) {
         {problem && entries.length > 0 && <p className="error">{problem}</p>}
         <div className="play-cta">
           <button className="btn btn-primary" disabled={busy || !!problem} onClick={() => start({ entries })}>
-            {busy ? "Creating…" : "Make it official"}
+            {busy ? <><Spinner size={18} mono />Creating</> : "Make it official"}
           </button>
           <p className="fine">Lock this list, share the link, and spin once while everyone watches.</p>
           {error && <p className="error">{error}</p>}

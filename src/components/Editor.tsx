@@ -13,6 +13,7 @@ import { LinkPreview } from "./LinkPreview";
 import { Avatar } from "./bits";
 import { Shell } from "./Shell";
 import { useNow } from "@/lib/ui-hooks";
+import { PageSpinner, Spinner } from "./Spinner";
 
 const EXAMPLE = "Oscar\nJonas\nJonas\nSophie";
 
@@ -153,7 +154,7 @@ export function Editor({ id }: { id: string }) {
         </div>
       </Shell>
     );
-  if (!loaded) return <Shell><p className="muted center pad">Loading…</p></Shell>;
+  if (!loaded) return <Shell><PageSpinner /></Shell>;
 
   return (
     <Shell
@@ -249,7 +250,7 @@ export function Editor({ id }: { id: string }) {
                     Lock list and get link
                   </button>
                   <button className="btn btn-ghost btn-lg" onClick={openPreview} disabled={previewing}>
-                    {previewing ? "Saving…" : "Preview page"}
+                    {previewing ? <><Spinner size={18} mono />Saving</> : "Preview page"}
                   </button>
                 </div>
                 <p className="fine">
@@ -271,7 +272,7 @@ export function Editor({ id }: { id: string }) {
                 </div>
               </>
             )}
-            {lockStep === "busy" && <p className="muted" style={{ margin: 0 }}>Locking…</p>}
+            {lockStep === "busy" && <Spinner label="Locking the list" />}
             {lockError && <p className="error">{lockError}</p>}
           </div>
 

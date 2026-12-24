@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { rememberHost } from "@/lib/hostKeys";
+import { Spinner } from "./Spinner";
 
 /** Creates a draft and opens it in the editor, so "Start a draw" really starts one. */
 export function useStartDraw() {
@@ -30,7 +31,7 @@ export function StartDraw({ className = "btn btn-primary", label = "Start a draw
   return (
     <>
       <button className={className} onClick={() => start()} disabled={busy}>
-        {busy ? "Creating…" : label}
+        {busy ? <><Spinner size={16} mono />Creating</> : label}
       </button>
       {error && <span className="error" role="alert">{error}</span>}
     </>

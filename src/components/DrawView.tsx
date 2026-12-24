@@ -17,6 +17,7 @@ import { ConfettiRain } from "./ConfettiRain";
 import { SoundToggle } from "./SoundToggle";
 import { ScheduledCountdown, useScheduledTrigger } from "./Scheduled";
 import { CopyLink, EntriesTable, LiveStatus, StatusTag, Time } from "./bits";
+import { PageSpinner, Spinner } from "./Spinner";
 
 type Load = { state: "loading" } | { state: "missing" } | { state: "private" } | { state: "ok"; draw: Draw };
 
@@ -55,7 +56,7 @@ export function DrawView({ id, initial, preview }: { id: string; initial?: Draw 
   const watching = usePresence(id, !preview && !!draw && draw.status !== "draft");
   useScheduledTrigger(id, draw?.scheduledAt, !preview && draw?.status === "locked", offset);
 
-  if (load.state === "loading") return <Shell><p className="muted center pad">Loading…</p></Shell>;
+  if (load.state === "loading") return <Shell><PageSpinner /></Shell>;
   if (load.state === "missing") return <Shell><Empty title="Draw not found" text="Check the link and try again." /></Shell>;
   if (load.state === "private" || !draw)
     return (
@@ -230,7 +231,7 @@ function HostSpin({ id }: { id: string }) {
           </div>
         </div>
       )}
-      {step === "busy" && <p className="muted">Spinning…</p>}
+      {step === "busy" && <Spinner label="Spinning" />}
       {error && <p className="error">{error}</p>}
       {step === "idle" && <p className="fine">Only you see this button.</p>}
     </div>

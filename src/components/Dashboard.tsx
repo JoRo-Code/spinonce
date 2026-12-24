@@ -8,6 +8,7 @@ import type { Draw } from "@/lib/draw";
 import { StatusTag } from "./bits";
 import { Shell } from "./Shell";
 import { useStartDraw } from "./StartDraw";
+import { PageSpinner, Spinner } from "./Spinner";
 
 type Row = Hosted & { draw?: Draw | null };
 
@@ -42,12 +43,12 @@ export function Dashboard() {
         <div className="page-head">
           <h1>Your draws</h1>
           <button className="btn btn-primary" onClick={() => create()} disabled={busy}>
-            {busy ? "Creating…" : "New draw"}
+            {busy ? <><Spinner size={16} mono />Creating</> : "New draw"}
           </button>
         </div>
         {error && <p className="error">{error}</p>}
         {rows === null ? (
-          <p className="muted">Loading…</p>
+          <PageSpinner label="Loading your draws" />
         ) : rows.length === 0 ? (
           <div className="surface empty" style={{ padding: "64px 24px" }}>
             <h2>No draws yet</h2>

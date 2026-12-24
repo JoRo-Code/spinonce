@@ -336,3 +336,20 @@ body { position: relative; isolation: isolate; }
 
 /* Behind the content (cards stay clean), above the cover backdrop. */
 .confetti-rain { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: -1; }
+
+/* Loading: a tiny wheel that spins and settles, like the real thing. */
+.spinner { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); vertical-align: middle; }
+.spinner-labelled { flex-direction: column; gap: 14px; }
+.spinner-wheel { position: relative; display: inline-flex; padding-top: 0; }
+.spinner-wheel svg:first-child { display: block; }
+.spinner-pointer { position: absolute; left: 50%; top: -18%; transform: translateX(-50%); }
+.spinner-rotor { transform-origin: 10px 10px; animation: spinner-spin 1.6s cubic-bezier(0.25, 0.1, 0.15, 1) infinite; }
+.spinner-label { color: var(--muted); font-size: 0.86rem; }
+.page-spinner { display: grid; place-items: center; min-height: 52vh; }
+@keyframes spinner-spin { 0% { transform: rotate(0deg); } 80%, 100% { transform: rotate(540deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .spinner-rotor { animation: spinner-pulse 1.6s ease-in-out infinite; }
+  @keyframes spinner-pulse { 50% { opacity: 0.45; } }
+}
+.btn .spinner { gap: 0; margin-right: 8px; color: inherit; }
+.btn .spinner-pointer { display: none; }

@@ -6,6 +6,7 @@ import { buildSlices, type Draw } from "@/lib/draw";
 import { hostFetch, hostKeyFor } from "@/lib/hostKeys";
 import { DrawView } from "./DrawView";
 import { Shell } from "./Shell";
+import { PageSpinner } from "./Spinner";
 
 /** The public page for a draft, as viewers will see it once it's locked. Host only. */
 export function DrawPreview({ id }: { id: string }) {
@@ -28,7 +29,7 @@ export function DrawPreview({ id }: { id: string }) {
   }, [id, router]);
 
   if (error) return <Shell><p className="muted center pad">{error}</p></Shell>;
-  if (!draw) return <Shell><p className="muted center pad">Loading…</p></Shell>;
+  if (!draw) return <Shell><PageSpinner /></Shell>;
   return (
     <>
       <div className="preview-bar" role="status">

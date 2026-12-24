@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { hostFetchRaw } from "@/lib/hostKeys";
 import { fileToCover } from "@/lib/image";
+import { Spinner } from "./Spinner";
 
 /**
  * Shows the exact image LinkedIn, Slack and iMessage will show for this draw
@@ -100,7 +101,7 @@ export function LinkPreview({ id, title, saved, stamp }: { id: string; title: st
             // eslint-disable-next-line @next/next/no-img-element
             <img src={src} alt="Share image for this draw" />
           ) : (
-            <span className="fine">Rendering…</span>
+            <Spinner size={36} label="Drawing the preview" />
           )}
         </div>
         <div className="share-meta">
@@ -110,7 +111,7 @@ export function LinkPreview({ id, title, saved, stamp }: { id: string; title: st
       </div>
       <div className="row" style={{ marginTop: 12, gap: 10 }}>
         <label className={`btn btn-ghost btn-sm ${busy ? "disabled" : ""}`}>
-          {busy ? "Working…" : hasCover ? "Upload another photo" : "Upload a cover photo"}
+          {busy ? <><Spinner size={16} mono />Working</> : hasCover ? "Upload another photo" : "Upload a cover photo"}
           <input
             type="file"
             accept="image/jpeg,image/png,image/webp,image/heic"
